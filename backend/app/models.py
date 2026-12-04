@@ -1,0 +1,135 @@
+import datetime as dt
+import uuid
+
+import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+def utcnow() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+TS = sa.DateTime(timezone=True)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[uuid.UUID] = mapped_column(sa.Uuid, primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(sa.String(320), unique=True, index=True)
+    display_name: Mapped[str | None] = mapped_column(sa.String(200))
+    password_hash: Mapped[str] = mapped_column(sa.String(300))
+    role: Mapped[str] = mapped_column(sa.String(20), default="user")  # admin | user
+    is_active: Mapped[bool] = mapped_column(sa.Boolean, default=True)
+    email_verified: Mapped[bool] = mapped_column(sa.Boolean, default=False)
+    quota_bytes: Mapped[int | None] = mapped_column(sa.BigInteger)  # None = sin cuota individual
+    created_at: Mapped[dt.datetime] = mapped_column(TS, default=utcnow)
+
+
+class AuthSession(Base):
+    __tablename__ = "sessions"
+    id: Mapped[uuid.UUID] = mapped_column(sa.Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(sa.ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    refresh_hash: Mapped[str] = mapped_column(sa.String(64))
+    prev_refresh_hash: Mapped[str | None] = mapped_column(sa.String(64))
+    device_name: Mapped[str | None] = mapped_column(sa.String(200))
+    platform: Mapped[str | None] = mapped_column(sa.String(20))  # web | ios | api
+    created_at: Mapped[dt.datetime] = mapped_column(TS, default=utcnow)
+    last_used_at: Mapped[dt.datetime] = mapped_column(TS, default=utcnow)
+    expires_at: Mapped[dt.datetime] = mapped_column(TS)
+    revoked_at: Mapped[dt.datetime | None] = mapped_column(TS)
+
+
+class Transfer(Base):
+    __tablename__ = "transfers"
+    id: Mapped[uuid.UUID] = mapped_column(sa.Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(sa.ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    public_token: Mapped[str] = mapped_column(sa.String(64), unique=True, index=True)
+    manage_token_hash: Mapped[str] = mapped_column(sa.String(64))
+    idempotency_key: Mapped[str | None] = mapped_column(sa.String(100), unique=True)
+    # uploading | active | expired | deleted | cancelled | abandoned
+    status: Mapped[str] = mapped_column(sa.String(20), default="uploading", index=True)
+    title: Mapped[str | None] = mapped_column(sa.String(300))
+    sender_name: Mapped[str | None] = mapped_column(sa.String(200))
+    sender_email: Mapped[str | None] = mapped_column(sa.String(320))
+    recipient_email: Mapped[str | None] = mapped_column(sa.String(320))
+    message: Mapped[str | None] = mapped_column(sa.Text)
+    password_hash: Mapped[str | None] = mapped_column(sa.String(300))
+    max_downloads: Mapped[int | None] = mapped_column(sa.Integer)
+    download_count: Mapped[int] = mapped_column(sa.Integer, default=0)
+    notify_on_download: Mapped[bool] = mapped_column(sa.Boolean, default=False)
+    source: Mapped[str] = mapped_column(sa.String(20), default="api")  # web | ios | api
+    expiry_seconds: Mapped[int] = mapped_column(sa.Integer)
+    total_bytes: Mapped[int] = mapped_column(sa.BigInteger)
+    created_at: Mapped[dt.datetime] = mapped_column(TS, default=utcnow)
+    last_activity_at: Mapped[dt.datetime] = mapped_column(TS, default=utcnow, index=True)
+    completed_at: Mapped[dt.datetime | None] = mapped_column(TS)
+    expires_at: Mapped[dt.datetime | None] = mapped_column(TS, index=True)
+    hard_expires_at: Mapped[dt.datetime | None] = mapped_column(TS)
+    ended_at: Mapped[dt.datetime | None] = mapped_column(TS)
+    # Eliminación física: NULL mientras queden archivos en disco.
+    physical_deleted_at: Mapped[dt.datetime | None] = mapped_column(TS)
+    delete_attempts: Mapped[int] = mapped_column(sa.Integer, default=0)
+    last_delete_error: Mapped[str | None] = mapped_column(sa.Text)
+
+    files: Mapped[list["TransferFile"]] = relationship(
+        back_populates="transfer", cascade="all, delete-orphan", order_by="TransferFile.position"
+    )
+
+
+class TransferFile(Base):
+    __tablename__ = "transfer_files"
+    id: Mapped[uuid.UUID] = mapped_column(sa.Uuid, primary_key=True, default=uuid.uuid4)
+    transfer_id: Mapped[uuid.UUID] = mapped_column(sa.ForeignKey("transfers.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(sa.Integer, default=0)
+    name: Mapped[str] = mapped_column(sa.String(255))
+    relative_path: Mapped[str] = mapped_column(sa.String(1024))
+    mime: Mapped[str | None] = mapped_column(sa.String(200))
+    size: Mapped[int] = mapped_column(sa.BigInteger)
+    received_bytes: Mapped[int] = mapped_column(sa.BigInteger, default=0)
+    sha256_expected: Mapped[str | None] = mapped_column(sa.String(64))
+    sha256: Mapped[str | None] = mapped_column(sa.String(64))
+    status: Mapped[str] = mapped_column(sa.String(20), default="pending")  # pending | complete | missing
+
+    transfer: Mapped[Transfer] = relationship(back_populates="files")
+
+
+class StorageState(Base):
+    __tablename__ = "storage_state"
+    id: Mapped[int] = mapped_column(sa.Integer, primary_key=True)
+    used_bytes: Mapped[int] = mapped_column(sa.BigInteger, default=0)
+    reserved_bytes: Mapped[int] = mapped_column(sa.BigInteger, default=0)
+    last_level: Mapped[str] = mapped_column(sa.String(20), default="ok")
+    __table_args__ = (
+        sa.CheckConstraint("used_bytes >= 0 AND reserved_bytes >= 0", name="ck_storage_nonneg"),
+    )
+
+
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+    key: Mapped[str] = mapped_column(sa.String(100), primary_key=True)
+    value: Mapped[object] = mapped_column(JSONB)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(sa.BigInteger, primary_key=True, autoincrement=True)
+    ts: Mapped[dt.datetime] = mapped_column(TS, default=utcnow, index=True)
+    actor: Mapped[str | None] = mapped_column(sa.String(100))
+    action: Mapped[str] = mapped_column(sa.String(100), index=True)
+    target: Mapped[str | None] = mapped_column(sa.String(100))
+    detail: Mapped[dict | None] = mapped_column(JSONB)
+
+
+class DailyStat(Base):
+    __tablename__ = "daily_stats"
+    day: Mapped[dt.date] = mapped_column(sa.Date, primary_key=True)
+    bytes_freed: Mapped[int] = mapped_column(sa.BigInteger, default=0)
+    bytes_uploaded: Mapped[int] = mapped_column(sa.BigInteger, default=0)
+    transfers_created: Mapped[int] = mapped_column(sa.Integer, default=0)
+    transfers_expired: Mapped[int] = mapped_column(sa.Integer, default=0)
+    downloads: Mapped[int] = mapped_column(sa.Integer, default=0)

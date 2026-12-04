@@ -1,0 +1,117 @@
+name: transfer
+
+x-backend: &backend
+  build: ./backend
+  image: transfer-backend:local
+  user: "${APP_UID:-1000}:${APP_GID:-1000}"
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+asyncpg://transfer:${POSTGRES_PASSWORD}@postgres:5432/transfer
+    REDIS_URL: redis://redis:6379/0
+    STORAGE_CONTAINER_PATH: ${STORAGE_CONTAINER_PATH:-/data/transfers}
+    X_ACCEL_ENABLED: "true"
+  volumes:
+    - ${STORAGE_HOST_PATH}:${STORAGE_CONTAINER_PATH:-/data/transfers}
+  networks: [internal]
+  logging: &logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: transfer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: transfer
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [internal]
+    mem_limit: ${POSTGRES_MEM:-512m}
+    cpus: ${POSTGRES_CPUS:-1.0}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U transfer -d transfer"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    networks: [internal]
+    mem_limit: ${REDIS_MEM:-192m}
+    cpus: ${REDIS_CPUS:-0.5}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    logging: *logging
+
+  backend:
+    <<: *backend
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    mem_limit: ${BACKEND_MEM:-768m}
+    cpus: ${BACKEND_CPUS:-2.0}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready', timeout=4)"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 40s
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      backend: { condition: service_healthy }   # el backend aplica las migraciones
+    mem_limit: ${WORKER_MEM:-256m}
+    cpus: ${WORKER_CPUS:-0.5}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import redis,time,os,sys; r=redis.from_url(os.environ['REDIS_URL'],decode_responses=True); v=r.hget('worker:status','last_run_ts'); sys.exit(0 if v and time.time()-float(v)<int(os.environ.get('CLEANUP_INTERVAL_SECONDS','60'))*3+30 else 1)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 60s
+
+  nginx:
+    image: nginx:1.28-alpine
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"   # mismo UID que el backend: lee los archivos sin abrir permisos
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    depends_on:
+      backend: { condition: service_healthy }
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8200}:8080"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${STORAGE_HOST_PATH}:${STORAGE_CONTAINER_PATH:-/data/transfers}:ro
+    networks: [internal, edge]
+    mem_limit: ${NGINX_MEM:-128m}
+    cpus: ${NGINX_CPUS:-1.0}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health/live"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+    logging: *logging
+
+networks:
+  internal:
+    internal: true        # postgres/redis/backend sin salida ni exposición públicas
+  edge:
+
+volumes:
+  pgdata:
+  redisdata:

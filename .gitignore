@@ -1,0 +1,15 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.next/
+*.p8
+*.p12
+*.mobileprovision
+*.cer
+xcuserdata/
+DerivedData/
+.local-storage/
+backups/

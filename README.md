@@ -1,0 +1,40 @@
+# Transfer Platform
+
+Plataforma autohospedada de transferencia temporal de archivos (estilo WeTransfer/SwissTransfer): web, API, worker de limpieza y app iOS nativa, todo sobre la misma API, base de datos y almacenamiento.
+
+## Estado del proyecto
+
+| Componente | Estado |
+|---|---|
+| API FastAPI (auth, transferencias, cargas reanudables, descargas Range/ZIP, admin, métricas) | **Implementado y probado** (28 pruebas automatizadas + prueba de humo en Docker) |
+| Cuota de almacenamiento (reservas atómicas, niveles 70/85/95/100 %, disco desmontado, reconciliación) | **Implementado y probado** |
+| Worker de limpieza (vencidos, abandonados, huérfanos, reintentos, reconciliación) | **Implementado y probado** |
+| Docker Compose (postgres, redis, backend, worker, nginx) | **Implementado y desplegado** en `127.0.0.1:8200` |
+| Cuota física de 2 TB (volumen ext4 loop) | Script listo; **pendiente de ejecutar con sudo** (ver `docs/storage-quota.md`) |
+| Frontend web (Next.js) y panel admin | Pendiente (Fase 2) |
+| 2FA, verificación de correo, recuperación de contraseña, SMTP | Pendiente (Fase 2) |
+| Notification-worker, APNs, webhooks, API keys, Telegram | Pendiente (Fase 3) |
+| Prometheus/Grafana/ClamAV | `/metrics` listo; contenedores pendientes (Fase 3) |
+| App iOS, Share Extension, Widgets, Live Activities | Pendiente (Fase 4). No hay macOS en este servidor: no podrá compilarse aquí |
+
+## Instalación
+
+```bash
+sudo ./scripts/setup-storage.sh          # simulación; añada --yes para crear el volumen de 2 TB
+./scripts/install.sh                     # genera .env con secretos y ejecuta docker compose up -d --build
+```
+
+API y documentación interactiva: `http://127.0.0.1:8200/api/v1/docs`. Para publicarla use Cloudflare Tunnel apuntando a `http://127.0.0.1:8200` (ver `docs/operations.md`).
+
+## Pruebas
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt
+docker run -d --name transfer-test-pg -p 127.0.0.1:55433:5432 -e POSTGRES_USER=transfer -e POSTGRES_PASSWORD=transfer -e POSTGRES_DB=transfer --tmpfs /var/lib/postgresql/data postgres:16-alpine
+docker run -d --name transfer-test-redis -p 127.0.0.1:56380:6379 redis:7-alpine
+(cd backend && DATABASE_URL=postgresql+asyncpg://transfer:transfer@127.0.0.1:55433/transfer SECRET_KEY=$(openssl rand -hex 32) ../.venv/bin/alembic upgrade head)
+(cd backend && ../.venv/bin/python -m pytest)
+```
+Las pruebas usan una cuota de 100 KB y un directorio temporal: nunca llenan el disco real.
+
+Documentación: `docs/architecture.md`, `docs/storage-quota.md`, `docs/operations.md`.
