@@ -140,6 +140,13 @@ async def _files(session: AsyncSession, tid: uuid.UUID) -> list[TransferFile]:
         select(TransferFile).where(TransferFile.transfer_id == tid).order_by(TransferFile.position))).scalars())
 
 
+def _vtuple(v: str) -> tuple[int, ...]:
+    try:
+        return tuple(int(x) for x in v.split(".")[:3])
+    except ValueError:
+        return (0,)
+
+
 # ---------------------------------------------------------------- creación
 
 @router.post("/transfers", status_code=201)
@@ -151,8 +158,12 @@ async def create_transfer(
     user: User | None = Depends(current_user_optional),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=100),
     platform: str | None = Header(default=None, alias="X-Client-Platform"),
+    app_version: str | None = Header(default=None, alias="X-App-Version"),
 ):
     rt = await runtime.load(session)
+    if platform == "ios" and app_version and _vtuple(app_version) < _vtuple(rt.min_app_version):
+        raise AppError(426, "app_update_required", "Actualice la aplicación para continuar",
+                       {"min_app_version": rt.min_app_version})
     if user is None and not rt.allow_guest_uploads:
         raise AppError(401, "unauthorized", "Inicie sesión para enviar archivos",
                        headers={"WWW-Authenticate": "Bearer"})

@@ -1,0 +1,5 @@
+// Copie a Local.xcconfig (ignorado por Git) y complete con sus valores
+DEVELOPMENT_TEAM = ABCDE12345
+BUNDLE_ID_BASE = com.suempresa.transfer
+ASSOCIATED_DOMAIN = transfer.suempresa.com
+DEFAULT_SERVER_URL = https://transfer.suempresa.com

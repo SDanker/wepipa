@@ -15,7 +15,8 @@ Plataforma autohospedada de transferencia temporal de archivos (estilo WeTransfe
 | 2FA TOTP + códigos de recuperación, verificación de correo, recuperación de contraseña, cola SMTP con reintentos | **Implementado y probado** (34 pruebas). SMTP se configura por variables de entorno (`SMTP_*`); sin SMTP los correos quedan en cola |
 | Notification-worker (eventos → push/correo/webhooks firmados/Telegram), preferencias, API keys con scopes y límites, denuncias de abuso | **Implementado y probado** (52 pruebas). APNs probado contra un servidor simulado: **no verificado contra Apple** (requiere su clave `.p8`) |
 | Prometheus/Grafana + exporters (perfil `monitoring`), ClamAV (perfil `antivirus`) | **Implementado y verificado en vivo** (targets arriba, dashboard provisionado, EICAR bloqueado) |
-| App iOS, Share Extension, Widgets, Live Activities | Pendiente (Fase 4). No hay macOS en este servidor: no podrá compilarse aquí |
+| App iOS (SwiftUI), Share Extension, Widgets, Live Activities, Universal Links, push, cargas/descargas en segundo plano, admin móvil | **Código completo, NO compilado** (no hay macOS/Xcode aquí). Verificado: sintaxis de todos los archivos, typecheck y **23 pruebas XCTest ejecutadas en Linux** de la lógica sin UI, localización es/en. Ver `docs/ios-build.md` |
+| Manuales iOS: compilación, TestFlight, App Store, política de privacidad, plan de pruebas | **Escritos** (`docs/ios-*.md`, `docs/privacy-policy.md`) |
 
 ## Instalación
 
@@ -37,4 +38,4 @@ docker run -d --name transfer-test-redis -p 127.0.0.1:56380:6379 redis:7-alpine
 ```
 Las pruebas usan una cuota de 100 KB y un directorio temporal: nunca llenan el disco real.
 
-Documentación: `docs/integrations.md`, `docs/architecture.md`, `docs/storage-quota.md`, `docs/operations.md`.
+Documentación: `ios/README.md`, `docs/ios-build.md`, `docs/integrations.md`, `docs/architecture.md`, `docs/storage-quota.md`, `docs/operations.md`.

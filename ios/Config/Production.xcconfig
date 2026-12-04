@@ -1,0 +1,11 @@
+#include "Base.xcconfig"
+
+APP_BUNDLE_ID = $(BUNDLE_ID_BASE)
+APP_DISPLAY_NAME = Transfer
+APS_ENVIRONMENT = production
+APNS_ENV = production
+SWIFT_OPTIMIZATION_LEVEL = -O
+DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
+
+// Debe ir al final para que Local.xcconfig pueda reemplazar BUNDLE_ID_BASE, equipo, dominio, etc.
+#include? "Local.xcconfig"

@@ -95,3 +95,19 @@ async def test_outbox_worker_retries_and_marks_sent(client, monkeypatch):
     async with engine.begin() as c:
         row = (await c.execute(text("SELECT status, attempts, body FROM email_outbox"))).one()
     assert row[0] == "sent" and row[1] == 1 and "eliminado" in row[2]
+
+
+async def test_aasa_and_min_app_version(client, user, admin, monkeypatch):
+    from app.routers import system
+    monkeypatch.setattr(system.settings, "apple_team_id", "ABCDE12345")
+    monkeypatch.setattr(system.settings, "ios_bundle_ids", "com.example.app, com.example.app.dev")
+    r = await client.get("/.well-known/apple-app-site-association")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/json")
+    d = r.json()["applinks"]["details"][0]
+    assert d["appIDs"] == ["ABCDE12345.com.example.app", "ABCDE12345.com.example.app.dev"] and d["components"][0]["/"] == "/d/*"
+    await client.put("/api/v1/admin/settings", headers=admin, json={"min_app_version": "1.2.0"})
+    body = {"files": [{"name": "a", "size": 1}]}
+    old = await client.post("/api/v1/transfers", headers={**user, "X-Client-Platform": "ios", "X-App-Version": "1.1.9"}, json=body)
+    assert old.status_code == 426 and old.json()["error"]["code"] == "app_update_required"
+    ok = await client.post("/api/v1/transfers", headers={**user, "X-Client-Platform": "ios", "X-App-Version": "1.2.0"}, json=body)
+    assert ok.status_code == 201

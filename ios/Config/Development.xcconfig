@@ -1,0 +1,15 @@
+#include "Base.xcconfig"
+
+APP_BUNDLE_ID = $(BUNDLE_ID_BASE).dev
+APP_DISPLAY_NAME = Transfer Dev
+// Compilaciones lanzadas desde Xcode usan el APNs de pruebas (sandbox)
+APS_ENVIRONMENT = development
+APNS_ENV = sandbox
+// Solo desarrollo: permite http:// en la pantalla de servidor (red local)
+ALLOW_INSECURE_HTTP = YES
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
+SWIFT_OPTIMIZATION_LEVEL = -Onone
+DEBUG_INFORMATION_FORMAT = dwarf
+
+// Debe ir al final para que Local.xcconfig pueda reemplazar BUNDLE_ID_BASE, equipo, dominio, etc.
+#include? "Local.xcconfig"

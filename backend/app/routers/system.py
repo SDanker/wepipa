@@ -1,3 +1,4 @@
+import json
 import time
 
 from fastapi import APIRouter, Depends, Response
@@ -97,3 +98,12 @@ async def prometheus(session: AsyncSession = Depends(get_session)):
     else:
         metrics.WORKER_OK.set(0)
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+@router.get("/.well-known/apple-app-site-association", include_in_schema=False)
+async def aasa():
+    """Universal Links: la app abre /d/<token> directamente. Debe servirse sin redirecciones y como JSON."""
+    ids = [f"{settings.apple_team_id}.{b.strip()}" for b in settings.ios_bundle_ids.split(",") if b.strip()] \
+        if settings.apple_team_id else []
+    body = {"applinks": {"details": [{"appIDs": ids, "components": [{"/": "/d/*", "comment": "Transfer download links"}]}]}}
+    return Response(json.dumps(body), media_type="application/json", headers={"Cache-Control": "public, max-age=3600"})

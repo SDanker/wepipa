@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "The camera is used to take photos or videos you want to send and to scan the setup QR code.";
+"NSPhotoLibraryAddUsageDescription" = "Permission is needed to save images and videos you download to Photos.";
+"NSFaceIDUsageDescription" = "Face ID is used to protect access to your transfers on this device.";
+"CFBundleDisplayName" = "Transfer";

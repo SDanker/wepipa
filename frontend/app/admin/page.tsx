@@ -1,4 +1,5 @@
 "use client";
+import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useApp } from "@/components/AppProvider";
@@ -65,6 +66,12 @@ function AllTransfers() {
       <td>{(x.status === "active" || x.status === "uploading") && <button className={btn2} onClick={async () => { if (confirm(t("confirm"))) { await api(`/transfers/${x.id}`, { method: "DELETE" }); load(); } }}>{t("delete")}</button>}</td></tr>)}</tbody></table></div>;
 }
 
+function AppQr() {
+  const { t } = useApp(); const [img, setImg] = useState("");
+  useEffect(() => { QRCode.toDataURL(`transferapp://configure?server=${encodeURIComponent(window.location.origin)}`, { width: 180, margin: 1 }).then(setImg); }, []);
+  return <div className="flex items-center gap-4 border-t border-slate-200 pt-4 dark:border-slate-800">{img && <img src={img} alt="QR" className="h-32 w-32 rounded bg-white p-1" />}<div><h3 className="font-semibold">{t("appQrTitle")}</h3><p className="text-sm text-slate-500">{t("appQrHelp")}</p></div></div>;
+}
+
 function Settings() {
   const { t, lang, reloadConfig } = useApp(); const [s, setS] = useState<any>(null); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   useEffect(() => { api("/admin/settings").then(setS); }, []);
@@ -91,7 +98,8 @@ function Settings() {
       <div className="flex gap-3 text-sm"><label>{t("primary")}<input type="color" className="ml-2 align-middle" value={s.branding.primary_color} onChange={(e) => br("primary_color", e.target.value)} /></label>
         <label>{t("accentC")}<input type="color" className="ml-2 align-middle" value={s.branding.accent_color} onChange={(e) => br("accent_color", e.target.value)} /></label></div></div>
     {err && <p className="text-sm text-red-600" role="alert">{err}</p>}{msg && <p className="text-sm text-green-600">{msg}</p>}
-    <button className={btn} onClick={save}>{t("save")}</button></div>);
+    <button className={btn} onClick={save}>{t("save")}</button>
+    <AppQr /></div>);
 }
 
 function Integrations() {

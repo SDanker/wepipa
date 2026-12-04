@@ -31,6 +31,7 @@ const es = {
   integrations: "Integraciones", reports: "Denuncias", webhooks: "Webhooks", newWebhook: "Nuevo webhook", url: "URL", events: "Eventos (* = todos)", test: "Probar",
   secretOnce: "Secreto de firma (se muestra una sola vez)", deliveries: "Entregas recientes", channel: "Canal", apiKeys: "API keys", newKey: "Nueva API key", keyOnce: "Copie la clave ahora; no se mostrará de nuevo",
   scopes: "Permisos", rateLimit: "Límite/min", notifications: "Notificaciones", nComplete: "Transferencia lista", nError: "Errores", nDownloaded: "Descargas", nExpiring: "Próxima a vencer", nExpired: "Vencida", nReceived: "Recibidas", nAdmin: "Alertas de administración", devices: "Dispositivos con notificaciones push",
+  openInApp: "Abrir en la app", appQrTitle: "QR para configurar la app iOS", appQrHelp: "Escanéelo desde la pantalla de servidor de la app.",
   report: "Denunciar contenido", reportSent: "Denuncia enviada. Gracias.", reason: "Motivo", details: "Detalles", sendReport: "Enviar denuncia", received: "Recibidas", sent: "Enviadas", dismiss: "Descartar", deleteTransfer: "Eliminar transferencia", none: "Sin elementos", configured: "Configurado", notConfigured: "No configurado",
 };
 const en: typeof es = {
@@ -65,6 +66,7 @@ const en: typeof es = {
   integrations: "Integrations", reports: "Reports", webhooks: "Webhooks", newWebhook: "New webhook", url: "URL", events: "Events (* = all)", test: "Test",
   secretOnce: "Signing secret (shown once)", deliveries: "Recent deliveries", channel: "Channel", apiKeys: "API keys", newKey: "New API key", keyOnce: "Copy the key now; it won't be shown again",
   scopes: "Scopes", rateLimit: "Limit/min", notifications: "Notifications", nComplete: "Transfer ready", nError: "Errors", nDownloaded: "Downloads", nExpiring: "Expiring soon", nExpired: "Expired", nReceived: "Received", nAdmin: "Admin alerts", devices: "Push notification devices",
+  openInApp: "Open in app", appQrTitle: "QR to set up the iOS app", appQrHelp: "Scan it from the app's server screen.",
   report: "Report content", reportSent: "Report sent. Thank you.", reason: "Reason", details: "Details", sendReport: "Send report", received: "Received", sent: "Sent", dismiss: "Dismiss", deleteTransfer: "Delete transfer", none: "Nothing here", configured: "Configured", notConfigured: "Not configured",
 };
 export const dict: Record<Lang, typeof es> = { es, en };

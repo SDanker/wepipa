@@ -50,6 +50,7 @@ export default function DownloadPage({ params }: { params: Promise<{ token: stri
           </ul>
           <div className="flex items-center justify-between"><span className="text-sm text-slate-500">{t("total")}: {bytes(info.total_bytes)}</span>
             {info.files.length > 1 && <a className={btn} href={`/api/v1/d/${token}/zip${q}`}>{t("downloadAll")}</a>}</div>
+          <a className="block text-center text-sm text-slate-500 underline sm:hidden" href={`transferapp://d?server=${encodeURIComponent(typeof window !== "undefined" ? window.location.origin : "")}&token=${encodeURIComponent(token)}`}>{t("openInApp")}</a>
           <div className="border-t border-slate-200 pt-3 text-sm dark:border-slate-800">
             {!rep ? <button className="text-slate-500 underline" onClick={() => setRep({ reason: "illegal", details: "" })}>{t("report")}</button> : repMsg ? <p className="text-green-600">{repMsg}</p> : (
               <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); try { await api(`/d/${token}/report`, { method: "POST", body: rep }); setRepMsg(t("reportSent")); } catch (x: any) { setRepMsg(x.message); } }}>

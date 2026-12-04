@@ -78,6 +78,10 @@ class Settings(BaseSettings):
     notifier_interval_seconds: int = 5
     expiring_notice_max_seconds: int = 86400
 
+    # iOS: Universal Links (apple-app-site-association)
+    apple_team_id: str | None = None
+    ios_bundle_ids: str = ""   # lista separada por comas: dev, staging, producción
+
     # Rate limiting (ventana en segundos)
     rate_limit_enabled: bool = True
 
