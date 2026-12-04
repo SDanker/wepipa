@@ -52,6 +52,15 @@ class Settings(BaseSettings):
     admin_email: str | None = None
     admin_password: str | None = None
 
+    # SMTP (si smtp_host está vacío los correos quedan en cola)
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str = "Transfer <no-reply@localhost>"
+    smtp_starttls: bool = True
+    require_email_verification: bool = False
+
     # Rate limiting (ventana en segundos)
     rate_limit_enabled: bool = True
 

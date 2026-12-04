@@ -17,9 +17,9 @@ from ..config import get_settings
 from ..db import get_session
 from ..deps import aware, client_ip, rate_limit
 from ..errors import AppError
-from ..models import Transfer, TransferFile, utcnow
+from ..models import Transfer, TransferFile, User, utcnow
 from ..security import create_download_token, download_token_valid, verify_password
-from ..services import runtime
+from ..services import mail, runtime
 from .transfers import transfer_out
 
 settings = get_settings()
@@ -66,6 +66,11 @@ async def _count_download(session: AsyncSession, t: Transfer, kind: str) -> None
         await session.rollback()
         raise _limit_reached()
     await runtime.bump_stat(session, downloads=1)
+    if t.notify_on_download:
+        to = t.sender_email or (await session.get(User, t.owner_id)).email if t.owner_id or t.sender_email else None
+        if to:
+            mail.enqueue(session, to, "Su transferencia fue descargada",
+                         f"Alguien descargó «{t.title or 'su transferencia'}» (descarga {t.download_count + 1}).")
     await session.commit()
     metrics.DOWNLOADS.labels(kind).inc()
 

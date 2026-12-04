@@ -10,3 +10,5 @@ pyjwt==2.10.1
 stream-zip==0.0.83
 redis==5.2.1
 prometheus-client==0.21.1
+pyotp==2.9.0
+aiosmtplib==3.0.2

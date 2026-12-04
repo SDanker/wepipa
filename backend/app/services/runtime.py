@@ -31,6 +31,7 @@ class Runtime:
     max_transfer_bytes: int = settings.max_transfer_bytes
     max_storage_bytes: int = settings.max_storage_bytes
     show_sender: bool = True
+    require_email_verification: bool = settings.require_email_verification
     min_app_version: str = "1.0.0"
     branding: dict = field(default_factory=lambda: dict(DEFAULT_BRANDING))
 

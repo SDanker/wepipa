@@ -8,7 +8,7 @@ import time
 from .config import get_settings
 from .deps import get_redis
 from .main import bootstrap
-from .services import cleanup
+from .services import cleanup, mail
 
 settings = get_settings()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s worker %(message)s")
@@ -31,6 +31,9 @@ async def main() -> None:
         full = started - last_full >= FULL_EVERY_SECONDS
         try:
             summary = await cleanup.run_cleanup(full=full)
+            summary["mail"] = await mail.process_outbox()
+            if full:
+                await mail.purge_old(settings.record_retention_days)
             if full:
                 last_full = started
             failures = 0

@@ -19,7 +19,7 @@ from ..deps import aware, client_ip, current_user_optional, get_redis, rate_limi
 from ..errors import AppError
 from ..models import Transfer, TransferFile, User, utcnow
 from ..security import hash_password, new_token, sha256_hex, tokens_equal
-from ..services import cleanup, runtime
+from ..services import cleanup, mail, runtime
 
 settings = get_settings()
 router = APIRouter(prefix="/api/v1", tags=["transfers"])
@@ -156,6 +156,8 @@ async def create_transfer(
     if user is None and not rt.allow_guest_uploads:
         raise AppError(401, "unauthorized", "Inicie sesión para enviar archivos",
                        headers={"WWW-Authenticate": "Bearer"})
+    if user is not None and rt.require_email_verification and not user.email_verified:
+        raise AppError(403, "email_not_verified", "Verifique su correo electrónico para enviar archivos")
     await rate_limit(f"create:{user.id if user else client_ip(request)}", 60, 3600)
     storage.require_available()
 
@@ -430,6 +432,12 @@ async def complete_transfer(
         "UPDATE storage_state SET reserved_bytes = GREATEST(reserved_bytes - :n, 0), used_bytes = used_bytes + :n "
         "WHERE id = 1"), {"n": t.total_bytes})
     await runtime.bump_stat(session, bytes_uploaded=t.total_bytes, transfers_created=1)
+    if t.recipient_email:
+        who = t.sender_name or t.sender_email or "Alguien"
+        mail.enqueue(session, t.recipient_email, f"{who} le ha enviado archivos",
+                     f"{who} le envió {len(files)} archivo(s).\n\n{t.title or ''}\n{t.message or ''}\n\n"
+                     f"Descargar: {settings.public_base_url}/d/{t.public_token}\n"
+                     f"Disponible hasta: {t.expires_at:%Y-%m-%d %H:%M} UTC\n")
     await session.commit()
     return transfer_out(t, files)
 

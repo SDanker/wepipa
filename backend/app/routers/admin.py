@@ -67,6 +67,7 @@ class SettingsPatch(BaseModel):
     max_transfer_bytes: int | None = Field(default=None, ge=1)
     max_storage_bytes: int | None = Field(default=None, ge=1)
     show_sender: bool | None = None
+    require_email_verification: bool | None = None
     min_app_version: str | None = Field(default=None, pattern=r"^\d+\.\d+\.\d+$")
     branding: dict | None = None
 

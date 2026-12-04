@@ -27,6 +27,10 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(sa.Boolean, default=True)
     email_verified: Mapped[bool] = mapped_column(sa.Boolean, default=False)
     quota_bytes: Mapped[int | None] = mapped_column(sa.BigInteger)  # None = sin cuota individual
+    totp_secret: Mapped[str | None] = mapped_column(sa.String(64))
+    totp_enabled: Mapped[bool] = mapped_column(sa.Boolean, default=False, server_default=sa.false())
+    totp_last_step: Mapped[int | None] = mapped_column(sa.BigInteger)
+    recovery_hashes: Mapped[list | None] = mapped_column(JSONB)
     created_at: Mapped[dt.datetime] = mapped_column(TS, default=utcnow)
 
 
@@ -133,3 +137,28 @@ class DailyStat(Base):
     transfers_created: Mapped[int] = mapped_column(sa.Integer, default=0)
     transfers_expired: Mapped[int] = mapped_column(sa.Integer, default=0)
     downloads: Mapped[int] = mapped_column(sa.Integer, default=0)
+
+
+class UserToken(Base):
+    """Tokens de un solo uso: verificación de correo y recuperación de contraseña."""
+    __tablename__ = "user_tokens"
+    id: Mapped[uuid.UUID] = mapped_column(sa.Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(sa.ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(sa.String(30))  # verify_email | reset_password
+    token_hash: Mapped[str] = mapped_column(sa.String(64), unique=True)
+    expires_at: Mapped[dt.datetime] = mapped_column(TS)
+    used_at: Mapped[dt.datetime | None] = mapped_column(TS)
+
+
+class EmailOutbox(Base):
+    __tablename__ = "email_outbox"
+    id: Mapped[int] = mapped_column(sa.BigInteger, primary_key=True, autoincrement=True)
+    to_addr: Mapped[str] = mapped_column(sa.String(320))
+    subject: Mapped[str] = mapped_column(sa.String(300))
+    body: Mapped[str] = mapped_column(sa.Text)
+    status: Mapped[str] = mapped_column(sa.String(10), default="pending", index=True)  # pending|sent|failed
+    attempts: Mapped[int] = mapped_column(sa.Integer, default=0)
+    next_attempt_at: Mapped[dt.datetime] = mapped_column(TS, default=utcnow)
+    last_error: Mapped[str | None] = mapped_column(sa.Text)
+    created_at: Mapped[dt.datetime] = mapped_column(TS, default=utcnow)
+    sent_at: Mapped[dt.datetime | None] = mapped_column(TS)
