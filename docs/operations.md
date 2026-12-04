@@ -16,3 +16,9 @@ Pasada cada `CLEANUP_INTERVAL_SECONDS` (60 s): vence transferencias, abandona ca
 
 ## Credenciales
 `.env` (modo 600) contiene los secretos y está en `.gitignore`. Rote `SECRET_KEY` invalida todas las sesiones y tokens de descarga.
+
+## SMTP
+Variables: `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`. Los correos (verificación, recuperación, aviso al destinatario, aviso de descarga) se encolan en `email_outbox` y el worker los envía con reintentos exponenciales (8 intentos); el cuerpo se borra tras el envío. Con `SMTP_HOST` vacío permanecen en cola. Para pruebas locales puede usar MailHog/Mailpit.
+
+## Web
+El refresh token de la web viaja solo en una cookie `httpOnly; SameSite=Strict; path=/api/v1/auth` (`Secure` cuando `PUBLIC_BASE_URL` es https). Use https en producción (Cloudflare Tunnel lo proporciona).

@@ -1,0 +1,110 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import { useApp } from "@/components/AppProvider";
+import Shell, { btn, btn2, card, input } from "@/components/Shell";
+import { bytes, dateTime, duration, expLabel } from "@/lib/format";
+
+const GB = 1024 ** 3;
+const LEVEL: Record<string, string> = { ok: "bg-green-500", warning: "bg-yellow-500", high: "bg-orange-500", critical: "bg-red-500", full: "bg-red-700" };
+
+function Dashboard() {
+  const { t, lang, config } = useApp();
+  const [s, setS] = useState<any>(null); const [st, setSt] = useState<any>(null); const [out, setOut] = useState("");
+  const load = useCallback(async () => { const [a, b] = await Promise.all([api("/admin/storage"), api("/admin/stats")]); setS(a); setSt(b); }, []);
+  useEffect(() => { load(); const i = setInterval(load, 15000); return () => clearInterval(i); }, [load]);
+  if (!s || !st) return <p>{t("loading")}</p>;
+  const pct = s.max_bytes ? Math.min(100, (s.usage_ratio * 100)) : 100;
+  const days = [...st.daily].reverse().slice(-30); const max = Math.max(1, ...days.map((d: any) => Math.max(d.bytes_uploaded, d.bytes_freed)));
+  return (
+    <div className="space-y-4">
+      <div className={`${card} space-y-3`}>
+        <div className="flex justify-between"><h2 className="font-semibold">{t("capacity")}</h2><span className="text-sm">{(s.usage_ratio * 100).toFixed(2)}% · {s.level}</span></div>
+        <div className="flex h-4 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" role="img" aria-label={`${pct.toFixed(1)}%`}>
+          <div className={LEVEL[s.level]} style={{ width: `${(s.used_bytes / s.max_bytes) * 100}%` }} /><div className="bg-slate-400" style={{ width: `${(s.reserved_bytes / s.max_bytes) * 100}%` }} /></div>
+        <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4"><div>{t("capacity")}<br /><b>{bytes(s.max_bytes)}</b></div><div>{t("used")}<br /><b>{bytes(s.used_bytes)}</b></div>
+          <div>{t("reserved")}<br /><b>{bytes(s.reserved_bytes)}</b></div><div>{t("available")}<br /><b>{bytes(s.available_bytes)}</b></div></div>
+        {!s.storage_available && <p className="rounded bg-red-100 p-2 text-sm text-red-800">⚠ Storage unavailable</p>}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-4">{[[t("users"), st.users], [t("transfers") + " (" + t("active") + ")", st.transfers_by_status.active ?? 0], [t("uploadingS"), st.transfers_by_status.uploading ?? 0], [t("downloads"), st.daily.reduce((a: number, d: any) => a + d.downloads, 0)]].map(([k, v]: any) =>
+        <div key={k} className={card}><div className="text-sm text-slate-500">{k}</div><div className="text-2xl font-semibold">{v}</div></div>)}</div>
+      <div className={card}><h2 className="mb-2 font-semibold">{t("daily")}</h2>
+        <svg viewBox={`0 0 ${days.length * 14} 80`} className="h-32 w-full" role="img" aria-label={t("daily")}>
+          {days.map((d: any, i: number) => <g key={d.day}><title>{`${d.day}: ↑${bytes(d.bytes_uploaded)} ↓${bytes(d.bytes_freed)}`}</title>
+            <rect x={i * 14 + 1} y={80 - (d.bytes_uploaded / max) * 78} width="5" height={(d.bytes_uploaded / max) * 78} className="fill-brand" />
+            <rect x={i * 14 + 7} y={80 - (d.bytes_freed / max) * 78} width="5" height={(d.bytes_freed / max) * 78} className="fill-slate-400" /></g>)}</svg></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className={card}><h2 className="mb-2 font-semibold">{t("worker")}</h2>{st.worker ? <p className="text-sm">{st.worker.ok === "1" ? "✓ OK" : "✗ " + (st.worker.last_error ?? "")} · {dateTime(new Date(Number(st.worker.last_run_ts) * 1000).toISOString(), config?.timezone ?? "UTC", lang)}</p> : <p className="text-sm text-red-600">—</p>}
+          <button className={`${btn2} mt-2`} onClick={async () => { setOut(JSON.stringify(await api("/admin/cleanup/run", { method: "POST" }))); load(); }}>{t("runCleanup")}</button>{out && <pre className="mt-2 overflow-auto text-xs">{out}</pre>}</div>
+        <div className={card}><h2 className="mb-2 font-semibold">{t("sources")}</h2>{Object.entries(st.transfers_by_source).map(([k, v]: any) => <div key={k} className="flex justify-between text-sm"><span>{k}</span><b>{v}</b></div>)}<div className="flex justify-between text-sm"><span>sessions</span><b>{st.active_sessions}</b></div></div></div>
+      <div className={card}><h2 className="mb-2 font-semibold">{t("expiresAt")}</h2>{st.upcoming_expirations.map((x: any) => <div key={x.id} className="flex justify-between text-sm"><span className="truncate">{x.title ?? x.id.slice(0, 8)}</span><span>{duration(x.seconds_remaining, lang)} · {bytes(x.total_bytes)}</span></div>)}</div>
+    </div>
+  );
+}
+
+function Users() {
+  const { t } = useApp(); const [list, setList] = useState<any[]>([]); const [f, setF] = useState({ email: "", password: "", role: "user", quota: "" }); const [err, setErr] = useState("");
+  const load = useCallback(async () => setList(await api("/admin/users")), []); useEffect(() => { load(); }, [load]);
+  return (<div className="space-y-4">
+    <form className={`${card} grid gap-2 sm:grid-cols-5`} onSubmit={async (e) => { e.preventDefault(); setErr(""); try { await api("/admin/users", { method: "POST", body: { email: f.email, password: f.password, role: f.role, quota_bytes: f.quota ? Math.round(Number(f.quota) * GB) : null } }); setF({ email: "", password: "", role: "user", quota: "" }); load(); } catch (x: any) { setErr(x.message); } }}>
+      <input className={input} type="email" required placeholder={t("email")} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+      <input className={input} type="password" required minLength={10} placeholder={t("password")} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+      <select className={input} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="user">user</option><option value="admin">admin</option></select>
+      <input className={input} type="number" min={0} placeholder={t("quota")} value={f.quota} onChange={(e) => setF({ ...f, quota: e.target.value })} /><button className={btn}>{t("newUser")}</button>
+      {err && <p className="text-sm text-red-600 sm:col-span-5">{err}</p>}</form>
+    <div className={`${card} overflow-x-auto`}><table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th>{t("email")}</th><th>{t("role")}</th><th>{t("quota")}</th><th>{t("active2")}</th><th /></tr></thead><tbody>
+      {list.map((u) => <tr key={u.id} className="border-t border-slate-200 dark:border-slate-800"><td className="py-2">{u.email}</td><td>{u.role}</td><td>{u.quota_bytes ? bytes(u.quota_bytes) : "∞"}</td><td>{u.is_active ? "✓" : "✗"}</td>
+        <td><button className={btn2} onClick={async () => { try { await api(`/admin/users/${u.id}`, { method: "PATCH", body: { is_active: !u.is_active } }); load(); } catch (x: any) { alert(x.message); } }}>{u.is_active ? t("disable") : t("enable")}</button></td></tr>)}</tbody></table></div></div>);
+}
+
+function AllTransfers() {
+  const { t, lang, config } = useApp(); const [items, setItems] = useState<any[]>([]);
+  const load = useCallback(async () => setItems((await api("/admin/transfers?limit=100")).items), []); useEffect(() => { load(); }, [load]);
+  return <div className={`${card} overflow-x-auto`}><table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th>{t("title")}</th><th>{t("status")}</th><th>{t("total")}</th><th>{t("downloads")}</th><th>{t("expiresAt")}</th><th /></tr></thead><tbody>
+    {items.map((x) => <tr key={x.id} className="border-t border-slate-200 dark:border-slate-800"><td className="py-2">{x.title ?? x.id.slice(0, 8)}</td><td>{x.status}{x.status !== "active" && x.status !== "uploading" && !x.physical_deleted ? ` (${t("pendingPurge")})` : ""}</td><td>{bytes(x.total_bytes)}</td><td>{x.download_count}</td><td>{dateTime(x.expires_at, config?.timezone ?? "UTC", lang)}</td>
+      <td>{(x.status === "active" || x.status === "uploading") && <button className={btn2} onClick={async () => { if (confirm(t("confirm"))) { await api(`/transfers/${x.id}`, { method: "DELETE" }); load(); } }}>{t("delete")}</button>}</td></tr>)}</tbody></table></div>;
+}
+
+function Settings() {
+  const { t, lang, reloadConfig } = useApp(); const [s, setS] = useState<any>(null); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
+  useEffect(() => { api("/admin/settings").then(setS); }, []);
+  if (!s) return <p>{t("loading")}</p>;
+  const all = [3600, 21600, 43200, 86400, 259200, 604800, 1209600, 1814400, 2592000];
+  const set = (k: string, v: any) => setS({ ...s, [k]: v }); const br = (k: string, v: any) => setS({ ...s, branding: { ...s.branding, [k]: v } });
+  async function save() { setErr(""); setMsg(""); try { const r = await api("/admin/settings", { method: "PUT", body: s }); setS(r); setMsg(t("saved")); reloadConfig(); } catch (x: any) { setErr(x.message); } }
+  const row = "grid gap-3 sm:grid-cols-2";
+  return (<div className={`${card} space-y-5`}>
+    <div className={row}>
+      <label className="text-sm">{t("registration")}<select className={input} value={s.registration_mode} onChange={(e) => set("registration_mode", e.target.value)}><option value="closed">{t("closed")}</option><option value="open">{t("open")}</option></select></label>
+      <div className="space-y-2 text-sm"><label className="flex items-center gap-2"><input type="checkbox" checked={s.allow_guest_uploads} onChange={(e) => set("allow_guest_uploads", e.target.checked)} />{t("guests")}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={s.require_email_verification} onChange={(e) => set("require_email_verification", e.target.checked)} />Email verification required</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={s.show_sender} onChange={(e) => set("show_sender", e.target.checked)} />Show sender</label></div>
+      <label className="text-sm">{t("maxFile")}<input className={input} type="number" step="any" value={+(s.max_file_bytes / GB).toFixed(3)} onChange={(e) => set("max_file_bytes", Math.round(Number(e.target.value) * GB))} /></label>
+      <label className="text-sm">{t("maxTransfer")}<input className={input} type="number" step="any" value={+(s.max_transfer_bytes / GB).toFixed(3)} onChange={(e) => set("max_transfer_bytes", Math.round(Number(e.target.value) * GB))} /></label>
+      <label className="text-sm">{t("maxStorage")}<input className={input} type="number" step="any" value={+(s.max_storage_bytes / 1e9).toFixed(1)} onChange={(e) => set("max_storage_bytes", Math.round(Number(e.target.value) * 1e9))} /></label>
+      <label className="text-sm">Min app version<input className={input} value={s.min_app_version} onChange={(e) => set("min_app_version", e.target.value)} /></label></div>
+    <div><p className="mb-1 text-sm font-medium">{t("allowedExp")}</p><div className="flex flex-wrap gap-2">{all.map((v) => { const on = s.allowed_expirations.includes(v); return <button key={v} onClick={() => set("allowed_expirations", on ? s.allowed_expirations.filter((x: number) => x !== v) : [...s.allowed_expirations, v].sort((a: number, b: number) => a - b))} className={`rounded-full border px-3 py-1 text-sm ${on ? "border-brand bg-brand text-white" : "border-slate-300 dark:border-slate-700"}`}>{expLabel(v, lang)}</button>; })}</div></div>
+    <div className={row}><h3 className="font-semibold sm:col-span-2">{t("branding")}</h3>
+      <label className="text-sm">{t("appName")}<input className={input} value={s.branding.name} onChange={(e) => br("name", e.target.value)} /></label>
+      <label className="text-sm">{t("logoUrl")}<input className={input} value={s.branding.logo_url ?? ""} onChange={(e) => br("logo_url", e.target.value || null)} /></label>
+      <label className="text-sm">{t("bgUrl")}<input className={input} value={s.branding.background_url ?? ""} onChange={(e) => br("background_url", e.target.value || null)} /></label>
+      <div className="flex gap-3 text-sm"><label>{t("primary")}<input type="color" className="ml-2 align-middle" value={s.branding.primary_color} onChange={(e) => br("primary_color", e.target.value)} /></label>
+        <label>{t("accentC")}<input type="color" className="ml-2 align-middle" value={s.branding.accent_color} onChange={(e) => br("accent_color", e.target.value)} /></label></div></div>
+    {err && <p className="text-sm text-red-600" role="alert">{err}</p>}{msg && <p className="text-sm text-green-600">{msg}</p>}
+    <button className={btn} onClick={save}>{t("save")}</button></div>);
+}
+
+function Audit() {
+  const [rows, setRows] = useState<any[]>([]); useEffect(() => { api("/admin/audit?limit=200").then(setRows); }, []);
+  return <div className={`${card} overflow-x-auto`}><table className="w-full text-xs"><tbody>{rows.map((r) => <tr key={r.id} className="border-t border-slate-200 dark:border-slate-800"><td className="py-1 pr-3 whitespace-nowrap">{r.ts.slice(0, 19).replace("T", " ")}</td><td className="pr-3">{r.action}</td><td className="pr-3">{r.actor?.slice(0, 8)}</td><td className="truncate">{r.detail ? JSON.stringify(r.detail) : ""}</td></tr>)}</tbody></table></div>;
+}
+
+export default function Admin() {
+  const { t, user, ready } = useApp(); const [tab, setTab] = useState("dashboard");
+  if (ready && user?.role !== "admin") return <Shell><p>403</p></Shell>;
+  const tabs: [string, string][] = [["dashboard", t("dashboard")], ["users", t("users")], ["transfers", t("transfers")], ["settings", t("settings")], ["audit", t("audit")]];
+  return (<Shell wide>
+    <div className="mb-4 flex gap-1 overflow-x-auto">{tabs.map(([k, v]) => <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-sm ${tab === k ? "bg-brand text-white" : "hover:bg-slate-200 dark:hover:bg-slate-800"}`}>{v}</button>)}</div>
+    {user && (tab === "dashboard" ? <Dashboard /> : tab === "users" ? <Users /> : tab === "transfers" ? <AllTransfers /> : tab === "settings" ? <Settings /> : <Audit />)}
+  </Shell>);
+}

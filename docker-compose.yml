@@ -82,6 +82,25 @@ services:
       retries: 3
       start_period: 60s
 
+  frontend:
+    build: ./frontend
+    image: transfer-frontend:local
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp", "/app/.next/cache"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [internal]
+    mem_limit: ${FRONTEND_MEM:-256m}
+    cpus: ${FRONTEND_CPUS:-1.0}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *logging
+
   nginx:
     image: nginx:1.28-alpine
     user: "${APP_UID:-1000}:${APP_GID:-1000}"   # mismo UID que el backend: lee los archivos sin abrir permisos
@@ -92,6 +111,7 @@ services:
     cap_drop: [ALL]
     depends_on:
       backend: { condition: service_healthy }
+      frontend: { condition: service_healthy }
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8200}:8080"
     volumes:
