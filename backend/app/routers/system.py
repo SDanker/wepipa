@@ -85,6 +85,11 @@ async def prometheus(session: AsyncSession = Depends(get_session)):
     metrics.PENDING_PURGE.set((await session.execute(
         select(func.count()).select_from(Transfer).where(
             Transfer.status.in_(cleanup.TERMINAL), Transfer.physical_deleted_at.is_(None)))).scalar_one())
+    from ..models import Delivery  # noqa: PLC0415
+    for ch, stt, n in (await session.execute(select(Delivery.channel, Delivery.status, func.count()).group_by(Delivery.channel, Delivery.status))).all():
+        metrics.DELIVERIES.labels(ch, stt).set(n)
+    nlast = await get_redis().hget("notifier:status", "last_run_ts")
+    metrics.NOTIFIER_OK.set(1 if nlast and time.time() - float(nlast) < 60 else 0)
     last = await get_redis().hget("worker:status", "last_run_ts")
     if last:
         metrics.WORKER_LAST_RUN.set(float(last))

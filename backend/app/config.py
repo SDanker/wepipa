@@ -61,6 +61,23 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True
     require_email_verification: bool = False
 
+    # APNs (clave .p8 montada como archivo; nunca en Git)
+    apns_key_path: str | None = None
+    apns_key_id: str | None = None
+    apns_team_id: str | None = None
+    apns_bundle_id: str | None = None
+    # Telegram (opcional, solo alertas de administración)
+    telegram_bot_token: str | None = None
+    telegram_chat_id: str | None = None
+    # Antivirus (opcional)
+    clamav_enabled: bool = False
+    clamav_host: str = "clamav"
+    clamav_port: int = 3310
+    # Webhooks
+    webhook_allow_private: bool = False
+    notifier_interval_seconds: int = 5
+    expiring_notice_max_seconds: int = 86400
+
     # Rate limiting (ventana en segundos)
     rate_limit_enabled: bool = True
 

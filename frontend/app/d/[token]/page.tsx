@@ -10,7 +10,7 @@ export default function DownloadPage({ params }: { params: Promise<{ token: stri
   const { token } = use(params);
   const { t, lang, config } = useApp();
   const [info, setInfo] = useState<any>(null); const [err, setErr] = useState(""); const [pw, setPw] = useState(""); const [dl, setDl] = useState(""); const [left, setLeft] = useState(0);
-  const [perr, setPerr] = useState("");
+  const [perr, setPerr] = useState(""); const [rep, setRep] = useState<any>(null); const [repMsg, setRepMsg] = useState("");
 
   const load = async (d = dl) => {
     try { const j = await api(`/d/${token}`, { headers: d ? { "X-Download-Token": d } : {} }); setInfo(j); setLeft(j.seconds_remaining); setErr(""); }
@@ -50,6 +50,12 @@ export default function DownloadPage({ params }: { params: Promise<{ token: stri
           </ul>
           <div className="flex items-center justify-between"><span className="text-sm text-slate-500">{t("total")}: {bytes(info.total_bytes)}</span>
             {info.files.length > 1 && <a className={btn} href={`/api/v1/d/${token}/zip${q}`}>{t("downloadAll")}</a>}</div>
+          <div className="border-t border-slate-200 pt-3 text-sm dark:border-slate-800">
+            {!rep ? <button className="text-slate-500 underline" onClick={() => setRep({ reason: "illegal", details: "" })}>{t("report")}</button> : repMsg ? <p className="text-green-600">{repMsg}</p> : (
+              <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); try { await api(`/d/${token}/report`, { method: "POST", body: rep }); setRepMsg(t("reportSent")); } catch (x: any) { setRepMsg(x.message); } }}>
+                <select className={input} value={rep.reason} onChange={(e) => setRep({ ...rep, reason: e.target.value })}>{["illegal", "malware", "copyright", "spam", "other"].map((r) => <option key={r}>{r}</option>)}</select>
+                <textarea className={input} rows={2} placeholder={t("details")} value={rep.details} onChange={(e) => setRep({ ...rep, details: e.target.value })} />
+                <button className={btn2}>{t("sendReport")}</button></form>)}</div>
         </div>
       )}
     </Shell>

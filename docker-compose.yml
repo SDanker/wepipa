@@ -82,6 +82,116 @@ services:
       retries: 3
       start_period: 60s
 
+  notification-worker:
+    <<: *backend
+    command: ["python", "-m", "app.notifier"]
+    depends_on:
+      backend: { condition: service_healthy }
+    volumes:
+      - ${APNS_KEY_HOST_DIR:-./secrets}:/run/secrets/apns:ro
+    networks: [internal, edge]          # necesita salida a Internet: SMTP, APNs, webhooks, Telegram
+    mem_limit: ${NOTIFIER_MEM:-256m}
+    cpus: ${NOTIFIER_CPUS:-0.5}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import redis,time,os,sys; r=redis.from_url(os.environ['REDIS_URL'],decode_responses=True); v=r.hget('notifier:status','last_run_ts'); sys.exit(0 if v and time.time()-float(v)<60 else 1)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 60s
+
+  # ---------- Monitoreo (docker compose --profile monitoring up -d) ----------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: [monitoring]
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d", "--web.enable-lifecycle"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    networks: [internal]
+    mem_limit: ${PROMETHEUS_MEM:-256m}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging: *logging
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    profiles: [monitoring]
+    restart: unless-stopped
+    command: ["--path.rootfs=/host", "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)"]
+    volumes: ["/:/host:ro,rslave"]
+    networks: [internal]
+    mem_limit: 64m
+    logging: *logging
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: postgresql://transfer:${POSTGRES_PASSWORD}@postgres:5432/transfer?sslmode=disable
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [internal]
+    mem_limit: 64m
+    logging: *logging
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.66.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    depends_on:
+      redis: { condition: service_healthy }
+    networks: [internal]
+    mem_limit: 64m
+    logging: *logging
+
+  grafana:
+    image: grafana/grafana-oss:11.4.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - grafanadata:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${GRAFANA_BIND:-127.0.0.1}:${GRAFANA_PORT:-3001}:3000"
+    networks: [internal, edge]
+    mem_limit: ${GRAFANA_MEM:-256m}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health | grep -q ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging: *logging
+
+  # ---------- Antivirus opcional (docker compose --profile antivirus up -d; exige ~1.5-2 GB de RAM) ----------
+  clamav:
+    image: clamav/clamav-debian:1.4.3   # la imagen clamav/clamav no publica arm64
+    profiles: [antivirus]
+    restart: unless-stopped
+    volumes: [clamdata:/var/lib/clamav]
+    networks: [internal, edge]          # freshclam descarga firmas
+    mem_limit: ${CLAMAV_MEM:-2g}
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
+    logging: *logging
+
   frontend:
     build: ./frontend
     image: transfer-frontend:local
@@ -135,3 +245,6 @@ networks:
 volumes:
   pgdata:
   redisdata:
+  promdata:
+  grafanadata:
+  clamdata:

@@ -17,3 +17,6 @@ TRANSFERS_BY_STATUS = Gauge("transfer_transfers", "Transferencias por estado", [
 PENDING_PURGE = Gauge("transfer_pending_purge", "Transferencias terminadas con archivos aún en disco")
 WORKER_LAST_RUN = Gauge("transfer_worker_last_run_timestamp", "Última pasada del worker (epoch)")
 WORKER_OK = Gauge("transfer_worker_healthy", "1 si el worker ejecutó recientemente")
+DELIVERIES = Gauge("transfer_deliveries", "Entregas de notificaciones por canal y estado", ["channel", "status"])
+NOTIFIER_OK = Gauge("transfer_notifier_healthy", "1 si el notification-worker está activo")
+API_REQUESTS = Counter("transfer_http_requests_total", "Peticiones HTTP por método y clase de estado", ["method", "status"])

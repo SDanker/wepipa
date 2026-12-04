@@ -31,7 +31,6 @@ async def main() -> None:
         full = started - last_full >= FULL_EVERY_SECONDS
         try:
             summary = await cleanup.run_cleanup(full=full)
-            summary["mail"] = await mail.process_outbox()
             if full:
                 await mail.purge_old(settings.record_retention_days)
             if full:

@@ -3,14 +3,14 @@ import uuid
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..db import get_session
 from ..deps import client_ip, rate_limit, require_user
 from ..errors import AppError
-from ..models import AuthSession, Transfer, User, utcnow
+from ..models import AuthSession, Device, Transfer, User, utcnow
 from ..security import (create_access_token, hash_password, new_token, sha256_hex, tokens_equal,
                         verify_password)
 import pyotp
@@ -168,6 +168,7 @@ async def refresh(body: RefreshIn, request: Request, response: Response, session
 @router.post("/auth/logout", status_code=204)
 async def logout(request: Request, response: Response, user: User = Depends(require_user), session: AsyncSession = Depends(get_session)):
     response.delete_cookie(COOKIE, path="/api/v1/auth")
+    await session.execute(delete(Device).where(Device.session_id == request.state.session_id))
     await session.execute(
         update(AuthSession).where(AuthSession.id == request.state.session_id).values(revoked_at=utcnow())
     )
@@ -199,6 +200,7 @@ async def revoke_session(session_id: uuid.UUID, user: User = Depends(require_use
     )
     if res.rowcount == 0:
         raise AppError(404, "not_found", "Sesión no encontrada")
+    await session.execute(delete(Device).where(Device.session_id == session_id))
     await session.commit()
 
 

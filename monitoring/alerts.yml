@@ -1,0 +1,45 @@
+# Reglas visibles en Prometheus (/alerts). Las alertas operativas hacia usted (push, correo, Telegram, webhooks)
+# las genera la propia plataforma mediante eventos; añada Alertmanager si desea enrutarlas desde aquí.
+groups:
+  - name: transfer
+    rules:
+      - alert: StorageHigh
+        expr: (transfer_storage_used_bytes + transfer_storage_reserved_bytes) / transfer_storage_max_bytes > 0.85
+        for: 5m
+        labels: { severity: warning }
+      - alert: StorageCritical
+        expr: (transfer_storage_used_bytes + transfer_storage_reserved_bytes) / transfer_storage_max_bytes > 0.95
+        for: 1m
+        labels: { severity: critical }
+      - alert: StorageUnavailable
+        expr: transfer_storage_available == 0
+        for: 1m
+        labels: { severity: critical }
+      - alert: CleanupWorkerDown
+        expr: transfer_worker_healthy == 0
+        for: 2m
+        labels: { severity: critical }
+      - alert: NotifierDown
+        expr: transfer_notifier_healthy == 0
+        for: 2m
+        labels: { severity: warning }
+      - alert: PendingPurgeStuck
+        expr: transfer_pending_purge > 0
+        for: 15m
+        labels: { severity: warning }
+      - alert: PushDeliveriesFailing
+        expr: transfer_deliveries{channel="push",status="failed"} > 20
+        for: 10m
+        labels: { severity: warning }
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels: { severity: critical }
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 1m
+        labels: { severity: critical }
+      - alert: ApiErrors
+        expr: sum(rate(transfer_http_requests_total{status="5xx"}[5m])) > 0.1
+        for: 5m
+        labels: { severity: warning }

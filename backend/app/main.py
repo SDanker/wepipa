@@ -6,11 +6,12 @@ from starlette.datastructures import MutableHeaders
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
+from . import metrics
 from .config import API_VERSION, SERVER_VERSION, get_settings
 from .db import SessionLocal
 from .errors import install_error_handlers
 from .models import StorageState, User
-from .routers import admin, auth, public, system, transfers
+from .routers import admin, auth, integrations, public, system, transfers
 from .security import hash_password
 
 settings = get_settings()
@@ -52,6 +53,7 @@ class SecurityHeaders:
 
         async def wrapped(message):
             if message["type"] == "http.response.start":
+                metrics.API_REQUESTS.labels(scope["method"], f"{message['status'] // 100}xx").inc()
                 h = MutableHeaders(scope=message)
                 h.setdefault("X-Content-Type-Options", "nosniff")
                 h.setdefault("X-API-Version", API_VERSION)
@@ -64,5 +66,5 @@ class SecurityHeaders:
 app.add_middleware(SecurityHeaders)
 
 
-for r in (system.router, auth.router, transfers.router, public.router, admin.router):
+for r in (system.router, auth.router, transfers.router, public.router, admin.router, integrations.router):
     app.include_router(r)

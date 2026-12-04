@@ -28,6 +28,10 @@ const es = {
   neverMind: "No tiene cuenta?", haveAccount: "¿Ya tiene cuenta?", unverified: "Su correo aún no está verificado.", resend: "Reenviar verificación",
   daily: "Actividad diaria (subido / liberado)", sources: "Origen", pendingPurge: "Esperando limpieza", platformClosed: "La plataforma no acepta cargas en este momento",
   storageFull: "Sin espacio disponible", tooBig: "Supera el tamaño máximo permitido",
+  integrations: "Integraciones", reports: "Denuncias", webhooks: "Webhooks", newWebhook: "Nuevo webhook", url: "URL", events: "Eventos (* = todos)", test: "Probar",
+  secretOnce: "Secreto de firma (se muestra una sola vez)", deliveries: "Entregas recientes", channel: "Canal", apiKeys: "API keys", newKey: "Nueva API key", keyOnce: "Copie la clave ahora; no se mostrará de nuevo",
+  scopes: "Permisos", rateLimit: "Límite/min", notifications: "Notificaciones", nComplete: "Transferencia lista", nError: "Errores", nDownloaded: "Descargas", nExpiring: "Próxima a vencer", nExpired: "Vencida", nReceived: "Recibidas", nAdmin: "Alertas de administración", devices: "Dispositivos con notificaciones push",
+  report: "Denunciar contenido", reportSent: "Denuncia enviada. Gracias.", reason: "Motivo", details: "Detalles", sendReport: "Enviar denuncia", received: "Recibidas", sent: "Enviadas", dismiss: "Descartar", deleteTransfer: "Eliminar transferencia", none: "Sin elementos", configured: "Configurado", notConfigured: "No configurado",
 };
 const en: typeof es = {
   send: "Send", transfers: "Transfers", account: "Account", admin: "Admin", login: "Log in", logout: "Log out",
@@ -58,6 +62,10 @@ const en: typeof es = {
   neverMind: "No account?", haveAccount: "Already have an account?", unverified: "Your email is not verified yet.", resend: "Resend verification",
   daily: "Daily activity (uploaded / freed)", sources: "Source", pendingPurge: "Waiting for cleanup", platformClosed: "The platform is not accepting uploads right now",
   storageFull: "No space available", tooBig: "Exceeds the maximum allowed size",
+  integrations: "Integrations", reports: "Reports", webhooks: "Webhooks", newWebhook: "New webhook", url: "URL", events: "Events (* = all)", test: "Test",
+  secretOnce: "Signing secret (shown once)", deliveries: "Recent deliveries", channel: "Channel", apiKeys: "API keys", newKey: "New API key", keyOnce: "Copy the key now; it won't be shown again",
+  scopes: "Scopes", rateLimit: "Limit/min", notifications: "Notifications", nComplete: "Transfer ready", nError: "Errors", nDownloaded: "Downloads", nExpiring: "Expiring soon", nExpired: "Expired", nReceived: "Received", nAdmin: "Admin alerts", devices: "Push notification devices",
+  report: "Report content", reportSent: "Report sent. Thank you.", reason: "Reason", details: "Details", sendReport: "Send report", received: "Received", sent: "Sent", dismiss: "Dismiss", deleteTransfer: "Delete transfer", none: "Nothing here", configured: "Configured", notConfigured: "Not configured",
 };
 export const dict: Record<Lang, typeof es> = { es, en };
 export type Key = keyof typeof es;

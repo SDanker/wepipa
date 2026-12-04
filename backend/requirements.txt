@@ -12,3 +12,5 @@ redis==5.2.1
 prometheus-client==0.21.1
 pyotp==2.9.0
 aiosmtplib==3.0.2
+httpx[http2]==0.28.1
+cryptography==44.0.0

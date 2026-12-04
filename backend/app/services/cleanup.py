@@ -12,12 +12,12 @@ from .. import storage
 from ..config import get_settings
 from ..db import SessionLocal, engine
 from ..models import Transfer, TransferFile, utcnow
-from . import runtime
+from . import events, runtime
 
 log = logging.getLogger("cleanup")
 settings = get_settings()
 LOCK_KEY = 727001
-TERMINAL = ("expired", "deleted", "cancelled", "abandoned")
+TERMINAL = ("expired", "deleted", "cancelled", "abandoned", "blocked")
 
 
 async def purge_transfer(session: AsyncSession, t: Transfer) -> bool:
@@ -51,17 +51,25 @@ async def _expire_and_abandon(session: AsyncSession) -> tuple[int, int]:
         update(Transfer)
         .where(Transfer.status == "active", Transfer.expires_at <= now)
         .values(status="expired", ended_at=now)
-        .returning(Transfer.id)
+        .returning(Transfer)
     )
-    expired = len(r1.all())
+    expired_rows = r1.scalars().all()
+    expired = len(expired_rows)
+    for t in expired_rows:
+        if t.owner_id:
+            events.emit(session, "transfer.expired", user_id=t.owner_id, transfer=t)
     cutoff = now - dt.timedelta(hours=settings.incomplete_upload_ttl_hours)
     r2 = await session.execute(
         update(Transfer)
         .where(Transfer.status == "uploading", Transfer.last_activity_at < cutoff)
         .values(status="abandoned", ended_at=now)
-        .returning(Transfer.id)
+        .returning(Transfer)
     )
-    abandoned = len(r2.all())
+    ab_rows = r2.scalars().all()
+    abandoned = len(ab_rows)
+    for t in ab_rows:
+        if t.owner_id:
+            events.emit(session, "transfer.failed", user_id=t.owner_id, transfer=t, data={"reason": "abandoned"})
     if expired:
         await runtime.bump_stat(session, transfers_expired=expired)
     await session.commit()
@@ -203,6 +211,8 @@ async def _update_level() -> str:
         prev = (await s.execute(text("SELECT last_level FROM storage_state WHERE id=1"))).scalar_one()
         if prev != snap["level"]:
             await s.execute(text("UPDATE storage_state SET last_level=:l WHERE id=1"), {"l": snap["level"]})
+            if snap["level"] != "ok" and runtime.LEVELS_ORDER.index(snap["level"]) > runtime.LEVELS_ORDER.index(prev):
+                events.emit(s, "storage.level", data={"level": snap["level"], "usage_percent": round(snap["usage_ratio"] * 100, 1)})
             await runtime.audit(s, "system", "storage.level_changed", None,
                                 {"from": prev, "to": snap["level"], "ratio": snap["usage_ratio"]})
         await s.commit()
@@ -225,6 +235,11 @@ async def run_cleanup(full: bool = False) -> dict:
                 summary.update(await _orphans())
             except storage.StorageUnavailable as exc:
                 summary["storage_unavailable"] = str(exc)
+                from ..deps import get_redis  # noqa: PLC0415
+                if await get_redis().set("alert:storage", "1", nx=True, ex=3600):
+                    async with SessionLocal() as s:
+                        events.emit(s, "storage.unavailable", data={"reason": str(exc)})
+                        await s.commit()
             if full:
                 summary["reconcile"] = await reconcile()
                 summary["records_deleted"] = await _retention()

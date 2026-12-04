@@ -19,7 +19,7 @@ from ..deps import aware, client_ip, current_user_optional, get_redis, rate_limi
 from ..errors import AppError
 from ..models import Transfer, TransferFile, User, utcnow
 from ..security import hash_password, new_token, sha256_hex, tokens_equal
-from ..services import cleanup, mail, runtime
+from ..services import cleanup, clamav, events, mail, runtime
 
 settings = get_settings()
 router = APIRouter(prefix="/api/v1", tags=["transfers"])
@@ -412,6 +412,27 @@ async def complete_transfer(
         raise AppError(409, "integrity_failed", "La verificación de integridad falló; vuelva a cargar esos archivos",
                        {"files": bad})
 
+    if settings.clamav_enabled:  # antivirus: fail-closed (si clamd no responde, no se publica)
+        for f in files:
+            if f.size == 0:
+                continue
+            src = storage.file_path(t.id, f.id, True)
+            src = src if src.is_file() else storage.file_path(t.id, f.id)
+            try:
+                clean, name = await clamav.scan_file(src)
+            except OSError as exc:
+                raise AppError(503, "antivirus_unavailable", "No se pudo analizar el archivo; intente más tarde") from exc
+            if not clean:
+                t = await _load_transfer(session, tid, lock=True)
+                t.status, t.ended_at = "blocked", utcnow()
+                await runtime.audit(session, "system", "transfer.malware_blocked", str(t.id), {"signature": name, "file": f.name})
+                if t.owner_id:
+                    events.emit(session, "transfer.failed", user_id=t.owner_id, transfer=t, data={"reason": "malware"})
+                await cleanup.purge_transfer(session, t)
+                await session.commit()
+                raise AppError(422, "malware_detected", "Se detectó software malicioso; la transferencia fue bloqueada",
+                               {"file": f.name})
+
     t = await _load_transfer(session, tid, lock=True)
     if t.status == "active":
         return transfer_out(t, files)
@@ -432,7 +453,12 @@ async def complete_transfer(
         "UPDATE storage_state SET reserved_bytes = GREATEST(reserved_bytes - :n, 0), used_bytes = used_bytes + :n "
         "WHERE id = 1"), {"n": t.total_bytes})
     await runtime.bump_stat(session, bytes_uploaded=t.total_bytes, transfers_created=1)
+    if t.owner_id:
+        events.emit(session, "transfer.created", user_id=t.owner_id, transfer=t, nfiles=len(files))
     if t.recipient_email:
+        rcpt = (await session.execute(select(User).where(User.email == t.recipient_email.lower(), User.is_active.is_(True)))).scalar_one_or_none()
+        if rcpt:  # destinatario con cuenta: la transferencia queda vinculada y recibe aviso
+            events.emit(session, "transfer.received", user_id=rcpt.id, transfer=t, nfiles=len(files))
         who = t.sender_name or t.sender_email or "Alguien"
         mail.enqueue(session, t.recipient_email, f"{who} le ha enviado archivos",
                      f"{who} le envió {len(files)} archivo(s).\n\n{t.title or ''}\n{t.message or ''}\n\n"
@@ -446,13 +472,17 @@ async def complete_transfer(
 
 @router.get("/transfers")
 async def list_transfers(
-    status: str | None = None, limit: int = 50, offset: int = 0,
+    status: str | None = None, limit: int = 50, offset: int = 0, role: str = "sent",
     user: User | None = Depends(current_user_optional), session: AsyncSession = Depends(get_session),
 ):
     if user is None:
         raise AppError(401, "unauthorized", "Autenticación requerida", headers={"WWW-Authenticate": "Bearer"})
     limit = max(1, min(limit, 200))
-    q = select(Transfer).where(Transfer.owner_id == user.id)
+    if role == "received":  # transferencias recibidas vinculadas a la cuenta (por correo del destinatario)
+        q = select(Transfer).where(func.lower(Transfer.recipient_email) == user.email.lower(),
+                                   Transfer.status.in_(("active", "expired")))
+    else:
+        q = select(Transfer).where(Transfer.owner_id == user.id)
     if status:
         q = q.where(Transfer.status.in_(status.split(",")))
     total = (await session.execute(select(func.count()).select_from(q.subquery()))).scalar_one()
@@ -526,6 +556,8 @@ async def delete_transfer(tid: uuid.UUID, session: AsyncSession = Depends(get_se
     t = await _load_transfer(session, tid, lock=True)
     authorize(t, user, x_manage_token)
     if t.status in ("uploading", "active"):
+        if t.status == "active" and t.owner_id and (user is None or user.id != t.owner_id):
+            events.emit(session, "transfer.deleted", user_id=t.owner_id, transfer=t)
         t.status = "cancelled" if t.status == "uploading" else "deleted"
         t.ended_at = utcnow()
         await runtime.audit(session, str(user.id) if user else "manage-token", "transfer.deleted", str(t.id))

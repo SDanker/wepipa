@@ -7,6 +7,33 @@ import { useApp } from "@/components/AppProvider";
 import Shell, { btn, btn2, card, input } from "@/components/Shell";
 import { dateTime } from "@/lib/format";
 
+const PREFS: [string, string][] = [["complete", "nComplete"], ["error", "nError"], ["downloaded", "nDownloaded"], ["expiring", "nExpiring"], ["expired", "nExpired"], ["received", "nReceived"], ["admin", "nAdmin"]];
+
+function Notifications() {
+  const { t, user } = useApp(); const [p, setP] = useState<any>(null); const [devs, setDevs] = useState<any[]>([]);
+  useEffect(() => { api("/notifications/prefs").then(setP); api("/devices").then(setDevs); }, []);
+  if (!p) return null;
+  return (<div className={`${card} space-y-2`}><h2 className="font-semibold">{t("notifications")}</h2>
+    {PREFS.filter(([k]) => k !== "admin" || user?.role === "admin").map(([k, label]) => <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!p[k]} onChange={async (e) => setP(await api("/notifications/prefs", { method: "PUT", body: { [k]: e.target.checked } }))} />{t(label as any)}</label>)}
+    <p className="pt-2 text-sm font-medium">{t("devices")}</p>{devs.length === 0 && <p className="text-sm text-slate-500">{t("none")}</p>}
+    {devs.map((d) => <div key={d.id} className="flex items-center justify-between text-sm"><span>{d.name ?? d.id.slice(0, 8)} · {d.environment}</span><button className={btn2} onClick={async () => { await api(`/devices/${d.id}`, { method: "DELETE" }); setDevs(devs.filter((x) => x.id !== d.id)); }}>{t("delete")}</button></div>)}</div>);
+}
+
+function ApiKeys() {
+  const { t, user } = useApp(); const [keys, setKeys] = useState<any[]>([]); const [name, setName] = useState(""); const [sc, setSc] = useState<string[]>(["transfers:write", "transfers:read"]); const [lim, setLim] = useState("120"); const [fresh, setFresh] = useState(""); const [err, setErr] = useState("");
+  const load = async () => setKeys(await api("/api-keys")); useEffect(() => { load(); }, []);
+  const all = ["transfers:read", "transfers:write", ...(user?.role === "admin" ? ["admin:read"] : [])];
+  return (<div className={`${card} space-y-3`}><h2 className="font-semibold">{t("apiKeys")}</h2>
+    <div className="grid gap-2 sm:grid-cols-4"><input className={input} placeholder={t("appName")} value={name} onChange={(e) => setName(e.target.value)} />
+      <input className={input} type="number" min={1} placeholder={t("rateLimit")} value={lim} onChange={(e) => setLim(e.target.value)} />
+      <div className="flex flex-wrap items-center gap-2 text-xs sm:col-span-2">{all.map((s) => <label key={s} className="flex items-center gap-1"><input type="checkbox" checked={sc.includes(s)} onChange={(e) => setSc(e.target.checked ? [...sc, s] : sc.filter((x) => x !== s))} />{s}</label>)}</div>
+      <button className={`${btn} sm:col-span-4`} onClick={async () => { setErr(""); try { const k = await api("/api-keys", { method: "POST", body: { name, scopes: sc, rate_limit_per_minute: Number(lim) } }); setFresh(k.key); setName(""); load(); } catch (x: any) { setErr(x.message); } }}>{t("newKey")}</button></div>
+    {err && <p className="text-sm text-red-600">{err}</p>}
+    {fresh && <div className="rounded-lg bg-amber-50 p-3 text-sm dark:bg-amber-950"><b>{t("keyOnce")}</b><pre className="mt-1 select-all break-all whitespace-pre-wrap">{fresh}</pre></div>}
+    {keys.map((k) => <div key={k.id} className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800"><span className={`truncate ${k.revoked ? "line-through opacity-60" : ""}`}><b>{k.name}</b> · {k.prefix} · {k.scopes.join(",")} · {k.rate_limit_per_minute}/min</span>
+      {!k.revoked && <button className={btn2} onClick={async () => { await api(`/api-keys/${k.id}`, { method: "DELETE" }); load(); }}>{t("revoke")}</button>}</div>)}</div>);
+}
+
 export default function Account() {
   const { t, user, ready, lang, config, setSession, logout } = useApp();
   const router = useRouter();
@@ -35,6 +62,7 @@ export default function Account() {
             <input className={input} placeholder={t("code")} value={code} onChange={(e) => setCode(e.target.value)} />
             <button className={btn2} onClick={() => run(async () => { await api("/auth/2fa/disable", { method: "POST", body: { password: pw, code } }); setPw(""); setCode(""); await refreshUser(); })}>{t("disable")}</button></div>}
         </div>
+        {user && <Notifications />}{user && <ApiKeys />}
         <div className={`${card} space-y-2`}><h2 className="font-semibold">{t("sessions")}</h2>
           {sessions.map((s) => <div key={s.id} className="flex items-center justify-between gap-2 text-sm"><span className="truncate">{s.platform} · {s.device_name ?? "—"} · {dateTime(s.last_used_at, config?.timezone ?? "UTC", lang)}{s.current && ` (${t("current")})`}</span>
             {!s.current && <button className={btn2} onClick={() => run(async () => { await api(`/auth/sessions/${s.id}`, { method: "DELETE" }); await load(); })}>{t("revoke")}</button>}</div>)}</div>

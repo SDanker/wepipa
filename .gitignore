@@ -13,3 +13,5 @@ xcuserdata/
 DerivedData/
 .local-storage/
 backups/
+secrets/*
+!secrets/.gitkeep

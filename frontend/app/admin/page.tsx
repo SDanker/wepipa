@@ -94,6 +94,43 @@ function Settings() {
     <button className={btn} onClick={save}>{t("save")}</button></div>);
 }
 
+function Integrations() {
+  const { t } = useApp(); const [st, setSt] = useState<any>(null); const [hooks, setHooks] = useState<any[]>([]); const [dl, setDl] = useState<any[]>([]);
+  const [f, setF] = useState({ name: "", url: "", events: "*" }); const [secret, setSecret] = useState(""); const [err, setErr] = useState(""); const [to, setTo] = useState(""); const [info, setInfo] = useState("");
+  const load = useCallback(async () => { const [a, b, c] = await Promise.all([api("/admin/integrations"), api("/admin/webhooks"), api("/admin/deliveries?limit=30")]); setSt(a); setHooks(b); setDl(c); }, []);
+  useEffect(() => { load(); }, [load]);
+  if (!st) return <p>{t("loading")}</p>;
+  const badge = (ok: boolean) => <span className={`rounded-full px-2 py-0.5 text-xs ${ok ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300" : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"}`}>{ok ? t("configured") : t("notConfigured")}</span>;
+  return (<div className="space-y-4">
+    <div className={`${card} grid gap-2 sm:grid-cols-4`}>{[["SMTP", st.smtp], ["APNs", st.apns], ["Telegram", st.telegram], ["ClamAV", st.clamav]].map(([k, v]: any) => <div key={k} className="flex items-center justify-between text-sm"><b>{k}</b>{badge(v)}</div>)}
+      <div className="flex gap-2 sm:col-span-4"><input className={input} placeholder="correo@…" value={to} onChange={(e) => setTo(e.target.value)} />
+        <button className={btn2} onClick={async () => { setInfo(""); setErr(""); try { await api("/admin/smtp/test", { method: "POST", body: { to } }); setInfo("OK"); } catch (x: any) { setErr(x.message); } }}>SMTP {t("test")}</button></div>
+      {info && <p className="text-sm text-green-600 sm:col-span-4">{info}</p>}</div>
+    <div className={`${card} space-y-3`}><h2 className="font-semibold">{t("webhooks")}</h2>
+      <form className="grid gap-2 sm:grid-cols-4" onSubmit={async (e) => { e.preventDefault(); setErr(""); try { const w = await api("/admin/webhooks", { method: "POST", body: { name: f.name, url: f.url, events: f.events.split(",").map((x) => x.trim()).filter(Boolean) } }); setSecret(w.secret); setF({ name: "", url: "", events: "*" }); load(); } catch (x: any) { setErr(x.message); } }}>
+        <input className={input} required placeholder={t("appName")} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /><input className={`${input} sm:col-span-2`} required placeholder={t("url")} value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} />
+        <input className={input} placeholder={t("events")} value={f.events} onChange={(e) => setF({ ...f, events: e.target.value })} /><button className={`${btn} sm:col-span-4`}>{t("newWebhook")}</button></form>
+      {err && <p className="text-sm text-red-600" role="alert">{err}</p>}
+      {secret && <div className="rounded-lg bg-amber-50 p-3 text-sm dark:bg-amber-950"><b>{t("secretOnce")}</b><pre className="mt-1 select-all break-all whitespace-pre-wrap">{secret}</pre></div>}
+      {hooks.map((w) => <div key={w.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800"><span className="truncate"><b>{w.name}</b> · {w.url} · {w.events.join(",")}</span>
+        <span className="flex gap-2"><button className={btn2} onClick={async () => { await api(`/admin/webhooks/${w.id}/test`, { method: "POST" }); load(); }}>{t("test")}</button>
+          <button className={btn2} onClick={async () => { await api(`/admin/webhooks/${w.id}`, { method: "PATCH", body: { active: !w.active } }); load(); }}>{w.active ? t("disable") : t("enable")}</button>
+          <button className={btn2} onClick={async () => { if (confirm(t("confirm"))) { await api(`/admin/webhooks/${w.id}`, { method: "DELETE" }); load(); } }}>{t("delete")}</button></span></div>)}</div>
+    <div className={`${card} overflow-x-auto`}><h2 className="mb-2 font-semibold">{t("deliveries")}</h2><table className="w-full text-xs"><tbody>
+      {dl.map((d) => <tr key={d.id} className="border-t border-slate-200 dark:border-slate-800"><td className="py-1 pr-3">{d.created_at.slice(0, 19).replace("T", " ")}</td><td className="pr-3">{d.channel}</td><td className="pr-3">{d.event}</td><td className={`pr-3 ${d.status === "failed" ? "text-red-600" : ""}`}>{d.status} ({d.attempts})</td><td className="truncate">{d.last_error}</td></tr>)}</tbody></table></div>
+  </div>);
+}
+
+function Reports() {
+  const { t } = useApp(); const [rows, setRows] = useState<any[]>([]);
+  const load = useCallback(async () => setRows(await api("/admin/reports")), []); useEffect(() => { load(); }, [load]);
+  const act = async (id: number, action: string) => { if (action === "delete_transfer" && !confirm(t("confirm"))) return; await api(`/admin/reports/${id}/resolve`, { method: "POST", body: { action } }); load(); };
+  return <div className="space-y-3">{rows.length === 0 && <p className="text-slate-500">{t("none")}</p>}{rows.map((r) => <div key={r.id} className={`${card} space-y-2 text-sm`}>
+    <div className="flex justify-between"><b>{r.reason}</b><span className="text-slate-500">{r.created_at.slice(0, 16).replace("T", " ")}</span></div>
+    {r.details && <p>{r.details}</p>}<p className="text-xs text-slate-500">{r.transfer_id}{r.contact ? ` · ${r.contact}` : ""}</p>
+    <div className="flex gap-2"><button className={btn2} onClick={() => act(r.id, "delete_transfer")}>{t("deleteTransfer")}</button><button className={btn2} onClick={() => act(r.id, "dismiss")}>{t("dismiss")}</button></div></div>)}</div>;
+}
+
 function Audit() {
   const [rows, setRows] = useState<any[]>([]); useEffect(() => { api("/admin/audit?limit=200").then(setRows); }, []);
   return <div className={`${card} overflow-x-auto`}><table className="w-full text-xs"><tbody>{rows.map((r) => <tr key={r.id} className="border-t border-slate-200 dark:border-slate-800"><td className="py-1 pr-3 whitespace-nowrap">{r.ts.slice(0, 19).replace("T", " ")}</td><td className="pr-3">{r.action}</td><td className="pr-3">{r.actor?.slice(0, 8)}</td><td className="truncate">{r.detail ? JSON.stringify(r.detail) : ""}</td></tr>)}</tbody></table></div>;
@@ -102,9 +139,9 @@ function Audit() {
 export default function Admin() {
   const { t, user, ready } = useApp(); const [tab, setTab] = useState("dashboard");
   if (ready && user?.role !== "admin") return <Shell><p>403</p></Shell>;
-  const tabs: [string, string][] = [["dashboard", t("dashboard")], ["users", t("users")], ["transfers", t("transfers")], ["settings", t("settings")], ["audit", t("audit")]];
+  const tabs: [string, string][] = [["dashboard", t("dashboard")], ["users", t("users")], ["transfers", t("transfers")], ["settings", t("settings")], ["integrations", t("integrations")], ["reports", t("reports")], ["audit", t("audit")]];
   return (<Shell wide>
     <div className="mb-4 flex gap-1 overflow-x-auto">{tabs.map(([k, v]) => <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-sm ${tab === k ? "bg-brand text-white" : "hover:bg-slate-200 dark:hover:bg-slate-800"}`}>{v}</button>)}</div>
-    {user && (tab === "dashboard" ? <Dashboard /> : tab === "users" ? <Users /> : tab === "transfers" ? <AllTransfers /> : tab === "settings" ? <Settings /> : <Audit />)}
+    {user && (tab === "dashboard" ? <Dashboard /> : tab === "users" ? <Users /> : tab === "transfers" ? <AllTransfers /> : tab === "settings" ? <Settings /> : tab === "integrations" ? <Integrations /> : tab === "reports" ? <Reports /> : <Audit />)}
   </Shell>);
 }

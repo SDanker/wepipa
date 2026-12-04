@@ -71,6 +71,7 @@ async def bump_stat(session: AsyncSession, **cols: int) -> None:
 
 # ---------------- Cuota / reservas ----------------
 
+LEVELS_ORDER = ["ok", "warning", "high", "critical", "full"]
 LEVELS = [(1.0, "full"), (0.95, "critical"), (0.85, "high"), (0.70, "warning"), (0.0, "ok")]
 
 
