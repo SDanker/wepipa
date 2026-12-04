@@ -224,6 +224,7 @@ services:
       frontend: { condition: service_healthy }
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8200}:8080"
+      - "${DOCKER_BRIDGE_ADDRESS:-172.17.0.1}:${HTTP_PORT:-8200}:8080"   # alcance desde cloudflared en Docker (bridge); no expone a la LAN
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ${STORAGE_HOST_PATH}:${STORAGE_CONTAINER_PATH:-/data/transfers}:ro
