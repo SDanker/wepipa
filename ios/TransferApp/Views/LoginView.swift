@@ -17,9 +17,7 @@ struct LoginView: View {
             Form {
                 Section {
                     VStack(spacing: 8) {
-                        if let s = model.branding?.logoUrl, let u = URL(string: s) {
-                            AsyncImage(url: u) { $0.resizable().scaledToFit() } placeholder: { Color.clear }.frame(height: 56).accessibilityHidden(true)
-                        } else { Image(systemName: "arrow.up.doc.fill").font(.system(size: 48)).foregroundStyle(.tint).accessibilityHidden(true) }
+                        BrandLogo(url: model.branding?.logoUrl, height: 56)
                         Text(model.branding?.name ?? model.activeProfile?.name ?? "Transfer").font(.title2.bold())
                         Text(model.activeProfile?.host ?? "").font(.footnote).foregroundStyle(.secondary)
                     }.frame(maxWidth: .infinity)

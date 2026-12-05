@@ -12,7 +12,7 @@ struct ServerSetupView: View {
         NavigationStack {
             Form {
                 Section {
-                    Image(systemName: "server.rack").font(.system(size: 44)).foregroundStyle(.tint).frame(maxWidth: .infinity).accessibilityHidden(true)
+                    BrandLogo(height: 56).frame(maxWidth: .infinity)
                     Text("server.intro").font(.callout).foregroundStyle(.secondary)
                 }
                 Section("server.address") {

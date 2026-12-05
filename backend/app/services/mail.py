@@ -20,6 +20,32 @@ def smtp_configured() -> bool:
     return bool(settings.smtp_host)
 
 
+def human_size(n: int) -> str:
+    v = float(n)
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if v < 1024 or unit == "TB":
+            return f"{int(v)} B" if unit == "B" else f"{v:.1f} {unit}"
+        v /= 1024
+
+
+def transfer_received_body(who: str, t, files, base_url: str, max_listed: int = 20) -> str:
+    """Cuerpo del correo al destinatario: quién envía, archivos con peso, mensaje, enlace y caducidad."""
+    lines = [f"{who} le ha enviado {len(files)} archivo(s) ({human_size(t.total_bytes)} en total).", ""]
+    if t.title:
+        lines += [f"Asunto: {t.title}"]
+    if t.message:
+        lines += ["Mensaje:", t.message, ""]
+    lines += ["Archivos:"]
+    lines += [f"  - {f.name} ({human_size(f.size)})" for f in files[:max_listed]]
+    if len(files) > max_listed:
+        lines += [f"  … y {len(files) - max_listed} más"]
+    lines += ["", f"Descargar: {base_url}/d/{t.public_token}"]
+    if t.password_hash:
+        lines += ["Protegido con contraseña: el remitente se la comunicará por separado."]
+    lines += [f"Disponible hasta: {t.expires_at:%Y-%m-%d %H:%M} UTC"]
+    return "\n".join(lines) + "\n"
+
+
 def enqueue(session: AsyncSession, to: str, subject: str, body: str) -> None:
     session.add(EmailOutbox(to_addr=to, subject=subject[:300], body=body))
 

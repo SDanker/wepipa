@@ -472,9 +472,7 @@ async def complete_transfer(
             events.emit(session, "transfer.received", user_id=rcpt.id, transfer=t, nfiles=len(files))
         who = t.sender_name or t.sender_email or "Alguien"
         mail.enqueue(session, t.recipient_email, f"{who} le ha enviado archivos",
-                     f"{who} le envió {len(files)} archivo(s).\n\n{t.title or ''}\n{t.message or ''}\n\n"
-                     f"Descargar: {settings.public_base_url}/d/{t.public_token}\n"
-                     f"Disponible hasta: {t.expires_at:%Y-%m-%d %H:%M} UTC\n")
+                     mail.transfer_received_body(who, t, files, settings.public_base_url))
     await session.commit()
     return transfer_out(t, files)
 

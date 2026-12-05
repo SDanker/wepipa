@@ -292,3 +292,16 @@ async def test_symlink_in_storage_not_followed(client, user):
     p.unlink(); p.symlink_to(secret)
     r = await client.get(f"/api/v1/d/{token_of(t)}/files/{fid}")
     assert r.status_code == 503 and b"TOP-SECRET" not in r.content
+
+
+async def test_recipient_email_lists_sender_files_and_sizes(client, user):
+    a, b = os.urandom(2048), os.urandom(5000)
+    await make_transfer(client, user, [("informe.pdf", a), ("foto.jpg", b)], title="Entrega",
+                        message="Revisa esto", sender_name="Ana Pérez", recipient_email="dest@example.com")
+    rows = await sql("SELECT to_addr, subject, body FROM email_outbox WHERE to_addr = 'dest@example.com'")
+    assert len(rows) == 1
+    to, subject, body = rows[0]
+    assert "Ana Pérez" in subject and "Ana Pérez" in body
+    assert "informe.pdf (2.0 KB)" in body and "foto.jpg (4.9 KB)" in body
+    assert "6.9 KB en total" in body and "Revisa esto" in body
+    assert "/d/" in body and "Disponible hasta" in body

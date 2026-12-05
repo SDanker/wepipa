@@ -53,9 +53,7 @@ struct HomeView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            if let s = model.branding?.logoUrl, let u = URL(string: s) {
-                AsyncImage(url: u) { $0.resizable().scaledToFit() } placeholder: { Color.clear }.frame(height: 36).accessibilityHidden(true)
-            }
+            BrandLogo(url: model.branding?.logoUrl, height: 42)
             VStack(alignment: .leading) {
                 Text(String(format: tr("home.hello"), model.user?.displayName ?? model.user?.email ?? "")).font(.headline)
                 Text(model.activeProfile?.host ?? "").font(.footnote).foregroundStyle(.secondary)

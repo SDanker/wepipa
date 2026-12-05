@@ -11,8 +11,12 @@ export default function Shell({ children, wide }: { children: React.ReactNode; w
       <header className="sticky top-0 z-10 border-b border-slate-200/70 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <Link href="/" className="flex items-center gap-2 font-semibold">
-            {b?.logo_url ? <img src={b.logo_url} alt="" className="h-7 w-auto" /> : <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand text-white">↑</span>}
-            <span>{b?.name ?? "…"}</span>
+            {b?.logo_url ? (
+              <img src={b.logo_url} alt="" className="h-7 w-auto" />
+            ) : (
+              <img src="/transfer-logo.svg" alt="" width={36} height={36} className="shrink-0" />
+            )}
+            <span>{b?.name ?? "Transfer"}</span>
           </Link>
           <nav className="ml-4 hidden gap-1 text-sm sm:flex">
             <Link className="rounded-md px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800" href="/">{t("send")}</Link>
