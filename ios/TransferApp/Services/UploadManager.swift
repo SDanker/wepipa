@@ -142,7 +142,7 @@ final class UploadManager: NSObject {
             do {
                 let digest = try await Task.detached(priority: .utility) { try Hashing.sha256(of: url) }.value
                 mutate(id) { $0.files[fileIndex].sha256 = digest; $0.hashingProgress = Double(fileIndex + 1) / Double(count) }
-            } catch { fail(id, "No se pudo leer el archivo: \(error.localizedDescription)"); return }
+            } catch { fail(id, String(format: NSLocalizedString("error.file_read", comment: ""), error.localizedDescription)); return }
         }
         job = jobs.first(where: { $0.id == id }) ?? job
         guard job.state == .preparing else { return }
@@ -176,7 +176,7 @@ final class UploadManager: NSObject {
             }
             pump()
         } catch let e as APIError {
-            if e.status == 0 { scheduleRetry(id, resumePrepare: true) } else { fail(id, e.message) }
+            if e.status == 0 { scheduleRetry(id, resumePrepare: true) } else { fail(id, e.localizedDescription) }
         } catch { fail(id, error.localizedDescription) }
     }
 
@@ -408,7 +408,7 @@ final class UploadManager: NSObject {
             } else if e.status == 0 || e.status >= 500 {
                 mutate(id) { $0.state = .uploading }
                 scheduleRetry(id)
-            } else { fail(id, e.message) }
+            } else { fail(id, e.localizedDescription) }
         } catch { fail(id, error.localizedDescription) }
     }
 

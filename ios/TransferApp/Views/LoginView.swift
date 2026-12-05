@@ -59,10 +59,8 @@ struct LoginView: View {
         do { try await model.login(email: email.trimmingCharacters(in: .whitespaces), password: password, totp: needsCode ? code : nil) }
         catch let e as APIError {
             if e.code == "mfa_required" { needsCode = true; focus = .code }
-            else if e.code == "invalid_mfa_code" { error = tr("login.error.code") ; Haptics.error() }
-            else if e.code == "invalid_credentials" { error = tr("login.error.credentials"); Haptics.error() }
             else if e.status == 429 { error = tr("login.error.rate_limited") }
-            else { error = e.message; Haptics.error() }
+            else { error = e.localizedDescription; Haptics.error() }
         } catch { self.error = error.localizedDescription }
     }
 }

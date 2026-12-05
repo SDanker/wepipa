@@ -1,5 +1,56 @@
 export type Lang = "es" | "en";
+export const defaultLanguage: Lang = "es";
+
+export function preferredLanguage(locales: readonly string[]): Lang | undefined {
+  for (const locale of locales) {
+    const language = locale.trim().toLowerCase().split("-")[0];
+    if (language === "es" || language === "en") return language;
+  }
+}
+
+export function requestLanguage(header: string | null): Lang {
+  const locales = (header ?? "").split(",")
+    .map((entry) => {
+      const [locale, ...parameters] = entry.split(";");
+      const weight = parameters.find((parameter) => /^\s*q\s*=/i.test(parameter));
+      const quality = weight === undefined ? 1 : Number(weight.split("=")[1]);
+      return { locale, quality };
+    })
+    .filter(({ quality }) => quality > 0 && quality <= 1)
+    .sort((a, b) => b.quality - a.quality)
+    .map(({ locale }) => locale);
+  return preferredLanguage(locales) ?? defaultLanguage;
+}
+
 const es = {
+  mainNav: "Navegación principal", lightTheme: "Activar tema claro", darkTheme: "Activar tema oscuro",
+  siteDescription: "Transferencia segura de archivos",
+  sendHeading: "Envía tus archivos con un enlace",
+  sendDescription: "Sube archivos o carpetas y comparte el enlace de descarga con quien quieras.",
+  maxPerTransfer: "Límite por transferencia", deleteWebhook: "Eliminar webhook",
+  deleteTransferHelp: "El enlace de descarga dejará de estar disponible.",
+  requireEmailVerification: "Requerir verificación de correo", showSender: "Mostrar remitente", minAppVersion: "Versión mínima de la app",
+  userRole: "Usuario", adminRole: "Administrador", activeSessions: "Sesiones activas",
+  expirationClamped: "El vencimiento se ajustó a la duración máxima permitida.",
+  illegal: "Contenido ilegal", malware: "Software malicioso", copyright: "Derechos de autor", spam: "Spam", other: "Otro",
+  blockedS: "Bloqueada", storageUnavailable: "El almacenamiento no está disponible.",
+  requestFailed: "No se pudo completar la solicitud. Inténtelo de nuevo.",
+  resourceNotFound: "No se encontró el recurso solicitado.",
+  loginToContinue: "Inicie sesión para continuar.", forbidden: "No tiene permiso para realizar esta acción.",
+  invalidCredentials: "Correo o contraseña incorrectos.", invalidMfaCode: "El código de verificación es incorrecto.",
+  emailInUse: "El correo ya está registrado.", invalidLink: "El enlace no es válido o ha vencido.",
+  registrationClosed: "El registro de usuarios está deshabilitado.", rateLimited: "Demasiados intentos. Inténtelo más tarde.",
+  invalidInput: "Revise los datos ingresados.", invalidExpiration: "La duración seleccionada no está permitida.",
+  fileUnavailable: "El archivo no está disponible temporalmente.", quotaExceeded: "Supera su cuota de almacenamiento.",
+  fileMismatch: "Falta un archivo requerido para reanudar la transferencia.",
+  connectionLost: "Se perdió la conexión. Reintente para reanudar.",
+  uploadIncomplete: "Aún faltan datos por cargar.", integrityFailed: "La verificación de integridad falló. Vuelva a cargar los archivos.",
+  malwareDetected: "Se detectó software malicioso. La transferencia fue bloqueada.",
+  uploadClosed: "La transferencia ya no acepta datos.", tooManyFiles: "Supera el número máximo de archivos.",
+  smtpUnavailable: "SMTP no está configurado.", invalidWebhookUrl: "Ingrese una URL de webhook válida.",
+  lastAdmin: "No se puede eliminar al único administrador.", selfLockout: "No puede quitarse su propio acceso de administrador.",
+  exceedsPhysicalQuota: "El límite supera la capacidad física asignada.",
+
   send: "Enviar", transfers: "Transferencias", account: "Cuenta", admin: "Administración", login: "Iniciar sesión", logout: "Cerrar sesión",
   register: "Crear cuenta", email: "Correo electrónico", password: "Contraseña", forgot: "¿Olvidó su contraseña?", sendLink: "Enviar enlace",
   newPassword: "Nueva contraseña", save: "Guardar", cancel: "Cancelar", delete: "Eliminar", copy: "Copiar", copied: "Copiado", loading: "Cargando…",
@@ -35,6 +86,34 @@ const es = {
   report: "Denunciar contenido", reportSent: "Denuncia enviada. Gracias.", reason: "Motivo", details: "Detalles", sendReport: "Enviar denuncia", received: "Recibidas", sent: "Enviadas", dismiss: "Descartar", deleteTransfer: "Eliminar transferencia", none: "Sin elementos", configured: "Configurado", notConfigured: "No configurado",
 };
 const en: typeof es = {
+  mainNav: "Main navigation", lightTheme: "Switch to light mode", darkTheme: "Switch to dark mode",
+  siteDescription: "Secure file transfer",
+  sendHeading: "Send your files with a link",
+  sendDescription: "Upload files or folders and share the download link with anyone.",
+  maxPerTransfer: "Limit per transfer", deleteWebhook: "Delete webhook",
+  deleteTransferHelp: "The download link will no longer be available.",
+  requireEmailVerification: "Require email verification", showSender: "Show sender", minAppVersion: "Minimum app version",
+  userRole: "User", adminRole: "Administrator", activeSessions: "Active sessions",
+  expirationClamped: "The expiry was adjusted to the maximum allowed duration.",
+  illegal: "Illegal content", malware: "Malware", copyright: "Copyright", spam: "Spam", other: "Other",
+  blockedS: "Blocked", storageUnavailable: "Storage is unavailable.",
+  requestFailed: "The request could not be completed. Please try again.",
+  resourceNotFound: "The requested resource could not be found.",
+  loginToContinue: "Log in to continue.", forbidden: "You do not have permission to perform this action.",
+  invalidCredentials: "Incorrect email or password.", invalidMfaCode: "The verification code is incorrect.",
+  emailInUse: "This email is already registered.", invalidLink: "The link is invalid or has expired.",
+  registrationClosed: "User registration is disabled.", rateLimited: "Too many attempts. Please try again later.",
+  invalidInput: "Check the information you entered.", invalidExpiration: "The selected duration is not allowed.",
+  fileUnavailable: "The file is temporarily unavailable.", quotaExceeded: "You have exceeded your storage quota.",
+  fileMismatch: "A file required to resume the transfer is missing.",
+  connectionLost: "Connection lost. Try again to resume.",
+  uploadIncomplete: "Some data still needs to be uploaded.", integrityFailed: "The integrity check failed. Upload the files again.",
+  malwareDetected: "Malware was detected. The transfer was blocked.",
+  uploadClosed: "This transfer no longer accepts data.", tooManyFiles: "The maximum number of files has been exceeded.",
+  smtpUnavailable: "SMTP is not configured.", invalidWebhookUrl: "Enter a valid webhook URL.",
+  lastAdmin: "The only administrator cannot be deleted.", selfLockout: "You cannot remove your own administrator access.",
+  exceedsPhysicalQuota: "The limit exceeds the allocated physical capacity.",
+
   send: "Send", transfers: "Transfers", account: "Account", admin: "Admin", login: "Log in", logout: "Log out",
   register: "Create account", email: "Email", password: "Password", forgot: "Forgot your password?", sendLink: "Send link",
   newPassword: "New password", save: "Save", cancel: "Cancel", delete: "Delete", copy: "Copy", copied: "Copied", loading: "Loading…",
@@ -71,4 +150,68 @@ const en: typeof es = {
 };
 export const dict: Record<Lang, typeof es> = { es, en };
 export type Key = keyof typeof es;
-export const ERRORS: Record<string, Key> = { invalid_password: "wrongPassword", transfer_expired: "expired", transfer_deleted: "deleted", download_limit_reached: "limitReached", not_found: "notFound", insufficient_storage: "storageFull", file_too_large: "tooBig", transfer_too_large: "tooBig" };
+
+const errorKeys: Partial<Record<string, Key>> = {
+  invalid_password: "wrongPassword",
+  transfer_expired: "expired",
+  transfer_deleted: "deleted",
+  download_limit_reached: "limitReached",
+  password_required: "passwordRequired",
+  insufficient_storage: "storageFull",
+  storage_unavailable: "storageUnavailable",
+  file_unavailable: "fileUnavailable",
+  file_too_large: "tooBig",
+  transfer_too_large: "tooBig",
+  user_quota_exceeded: "quotaExceeded",
+  too_many_files: "tooManyFiles",
+  invalid_credentials: "invalidCredentials",
+  invalid_mfa_code: "invalidMfaCode",
+  email_in_use: "emailInUse",
+  email_not_verified: "unverified",
+  registration_closed: "registrationClosed",
+  invalid_token: "invalidLink",
+  unauthorized: "loginToContinue",
+  session_revoked: "loginToContinue",
+  forbidden: "forbidden",
+  rate_limited: "rateLimited",
+  validation_error: "invalidInput",
+  invalid_path: "invalidInput",
+  invalid_events: "invalidInput",
+  invalid_scopes: "invalidInput",
+  invalid_expiration: "invalidExpiration",
+  expiration_exceeds_limit: "invalidExpiration",
+  upload_incomplete: "uploadIncomplete",
+  integrity_failed: "integrityFailed",
+  malware_detected: "malwareDetected",
+  transfer_not_uploading: "uploadClosed",
+  file_mismatch: "fileMismatch",
+  network: "connectionLost",
+  smtp_not_configured: "smtpUnavailable",
+  invalid_webhook_url: "invalidWebhookUrl",
+  last_admin: "lastAdmin",
+  self_lockout: "selfLockout",
+  exceeds_physical_quota: "exceedsPhysicalQuota",
+};
+
+export function errorKey(error: unknown, notFound: Key = "resourceNotFound"): Key {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === "not_found") return notFound;
+  if (typeof code === "string" && Object.hasOwn(errorKeys, code)) return errorKeys[code] ?? "requestFailed";
+  return "requestFailed";
+}
+
+const transferStatusKeys: Partial<Record<string, Key>> = {
+  active: "active",
+  uploading: "uploadingS",
+  expired: "expiredS",
+  deleted: "deletedS",
+  cancelled: "cancelledS",
+  abandoned: "abandonedS",
+  blocked: "blockedS",
+};
+
+export function transferStatusKey(status: string): Key | undefined {
+  return Object.hasOwn(transferStatusKeys, status) ? transferStatusKeys[status] : undefined;
+}
+
+export const reportReasons = ["illegal", "malware", "copyright", "spam", "other"] as const;

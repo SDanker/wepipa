@@ -55,6 +55,11 @@
 "dl.save_photos" = "Guardar en Fotos";
 "dl.saved_photos" = "Guardado en Fotos.";
 "error.connection_lost" = "Se perdió la conexión. Toque Reintentar para continuar donde quedó.";
+"error.file_changed" = "El archivo cambió o no se pudo leer.";
+"error.file_read" = "No se pudo leer el archivo. %@";
+"error.invalid_response" = "El servidor devolvió una respuesta inesperada.";
+"error.session_invalid" = "Su sesión ya no es válida. Inicie sesión de nuevo.";
+"error.storage_full" = "El servidor no tiene espacio suficiente.";
 "error.transfer_gone" = "La transferencia ya no existe en el servidor (venció o fue eliminada).";
 "home.expiring_soon" = "Vencen pronto";
 "home.hello" = "Hola, %@";

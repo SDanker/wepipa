@@ -3,9 +3,11 @@ import QRCode from "qrcode";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import ConfirmButton from "@/components/ConfirmButton";
 import { useApp } from "@/components/AppProvider";
-import Shell, { btn, btn2, card, input } from "@/components/Shell";
+import { btn, btn2, card, input } from "@/components/Shell";
 import { dateTime } from "@/lib/format";
+import { errorKey, type Key } from "@/lib/i18n";
 
 const PREFS: [string, string][] = [["complete", "nComplete"], ["error", "nError"], ["downloaded", "nDownloaded"], ["expiring", "nExpiring"], ["expired", "nExpired"], ["received", "nReceived"], ["admin", "nAdmin"]];
 
@@ -20,15 +22,15 @@ function Notifications() {
 }
 
 function ApiKeys() {
-  const { t, user } = useApp(); const [keys, setKeys] = useState<any[]>([]); const [name, setName] = useState(""); const [sc, setSc] = useState<string[]>(["transfers:write", "transfers:read"]); const [lim, setLim] = useState("120"); const [fresh, setFresh] = useState(""); const [err, setErr] = useState("");
+  const { t, user } = useApp(); const [keys, setKeys] = useState<any[]>([]); const [name, setName] = useState(""); const [sc, setSc] = useState<string[]>(["transfers:write", "transfers:read"]); const [lim, setLim] = useState("120"); const [fresh, setFresh] = useState(""); const [err, setErr] = useState<Key>();
   const load = async () => setKeys(await api("/api-keys")); useEffect(() => { load(); }, []);
   const all = ["transfers:read", "transfers:write", ...(user?.role === "admin" ? ["admin:read"] : [])];
   return (<div className={`${card} space-y-3`}><h2 className="font-semibold">{t("apiKeys")}</h2>
     <div className="grid gap-2 sm:grid-cols-4"><input className={input} placeholder={t("appName")} value={name} onChange={(e) => setName(e.target.value)} />
       <input className={input} type="number" min={1} placeholder={t("rateLimit")} value={lim} onChange={(e) => setLim(e.target.value)} />
       <div className="flex flex-wrap items-center gap-2 text-xs sm:col-span-2">{all.map((s) => <label key={s} className="flex items-center gap-1"><input type="checkbox" checked={sc.includes(s)} onChange={(e) => setSc(e.target.checked ? [...sc, s] : sc.filter((x) => x !== s))} />{s}</label>)}</div>
-      <button className={`${btn} sm:col-span-4`} onClick={async () => { setErr(""); try { const k = await api("/api-keys", { method: "POST", body: { name, scopes: sc, rate_limit_per_minute: Number(lim) } }); setFresh(k.key); setName(""); load(); } catch (x: any) { setErr(x.message); } }}>{t("newKey")}</button></div>
-    {err && <p className="text-sm text-red-600">{err}</p>}
+      <button className={`${btn} sm:col-span-4`} onClick={async () => { setErr(undefined); try { const k = await api("/api-keys", { method: "POST", body: { name, scopes: sc, rate_limit_per_minute: Number(lim) } }); setFresh(k.key); setName(""); load(); } catch (x) { setErr(errorKey(x)); } }}>{t("newKey")}</button></div>
+    {err && <p className="text-sm text-red-600">{t(err)}</p>}
     {fresh && <div className="rounded-lg bg-amber-50 p-3 text-sm dark:bg-amber-950"><b>{t("keyOnce")}</b><pre className="mt-1 select-all break-all whitespace-pre-wrap">{fresh}</pre></div>}
     {keys.map((k) => <div key={k.id} className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800"><span className={`truncate ${k.revoked ? "line-through opacity-60" : ""}`}><b>{k.name}</b> · {k.prefix} · {k.scopes.join(",")} · {k.rate_limit_per_minute}/min</span>
       {!k.revoked && <button className={btn2} onClick={async () => { await api(`/api-keys/${k.id}`, { method: "DELETE" }); load(); }}>{t("revoke")}</button>}</div>)}</div>);
@@ -38,23 +40,24 @@ export default function Account() {
   const { t, user, ready, lang, config, setSession, logout } = useApp();
   const router = useRouter();
   const [sessions, setSessions] = useState<any[]>([]); const [setup, setSetup] = useState<any>(null); const [qr, setQr] = useState("");
-  const [code, setCode] = useState(""); const [pw, setPw] = useState(""); const [recovery, setRecovery] = useState<string[]>([]); const [err, setErr] = useState(""); const [info, setInfo] = useState("");
+  const [code, setCode] = useState(""); const [pw, setPw] = useState(""); const [recovery, setRecovery] = useState<string[]>([]); const [err, setErr] = useState<Key>(); const [info, setInfo] = useState<Key>();
   const load = useCallback(async () => setSessions(await api("/auth/sessions")), []);
   useEffect(() => { if (ready && user) load().catch(() => {}); }, [ready, user, load]);
   const refreshUser = async () => { const me = await api("/me"); setSession({ access_token: "", user: me }); };
-  if (ready && !user) return <Shell><p>{t("loginRequired")}</p></Shell>;
-  const run = async (fn: () => Promise<void>) => { setErr(""); try { await fn(); } catch (e: any) { setErr(e.message); } };
+  if (!ready) return <p role="status">{t("loading")}</p>;
+  if (!user) return <p className={card}>{t("loginRequired")}</p>;
+  const run = async (fn: () => Promise<void>) => { setErr(undefined); try { await fn(); } catch (e) { setErr(errorKey(e)); } };
   return (
-    <Shell>
-      <h1 className="mb-4 text-xl font-semibold">{t("account")}</h1>
-      {err && <p className="mb-3 text-sm text-red-600" role="alert">{err}</p>}{info && <p className="mb-3 text-sm text-green-600">{info}</p>}
+    <>
+      <h1 className="page-title mb-6">{t("account")}</h1>
+      {err && <p className="mb-3 text-sm text-red-600" role="alert">{t(err)}</p>}{info && <p className="mb-3 text-sm text-green-600">{t(info)}</p>}
       <div className="space-y-4">
         {user && !user.email_verified && <div className={`${card} flex items-center justify-between text-sm`}>{t("unverified")}
-          <button className={btn2} onClick={() => run(async () => { await api("/auth/resend-verification", { method: "POST" }); setInfo(t("checkMail")); })}>{t("resend")}</button></div>}
+          <button className={btn2} onClick={() => run(async () => { await api("/auth/resend-verification", { method: "POST" }); setInfo("checkMail"); })}>{t("resend")}</button></div>}
         <div className={`${card} space-y-3`}>
           <div className="flex items-center justify-between"><h2 className="font-semibold">{t("twofa")}</h2><span className="text-sm">{user?.totp_enabled ? t("twofaOn") : t("twofaOff")}</span></div>
           {!user?.totp_enabled && !setup && <button className={btn} onClick={() => run(async () => { const s = await api("/auth/2fa/setup", { method: "POST" }); setSetup(s); setQr(await QRCode.toDataURL(s.otpauth_uri, { width: 200, margin: 1 })); })}>{t("enable")}</button>}
-          {setup && !user?.totp_enabled && <div className="space-y-2"><p className="text-sm">{t("scanQr")}</p><img src={qr} alt="QR" className="rounded bg-white p-1" /><p className="break-all text-xs text-slate-500">{setup.secret}</p>
+          {setup && !user?.totp_enabled && <div className="panel-enter space-y-2"><p className="text-sm">{t("scanQr")}</p>{qr && <img src={qr} alt={t("qr")} className="rounded bg-white p-1" />}<p className="break-all text-xs text-slate-500">{setup.secret}</p>
             <div className="flex gap-2"><input className={input} placeholder={t("code")} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} />
               <button className={btn} onClick={() => run(async () => { const r = await api("/auth/2fa/enable", { method: "POST", body: { code } }); setRecovery(r.recovery_codes); setSetup(null); setCode(""); await refreshUser(); })}>{t("enable")}</button></div></div>}
           {recovery.length > 0 && <div className="rounded-lg bg-amber-50 p-3 text-sm dark:bg-amber-950"><b>{t("recoveryCodes")}</b><pre className="mt-2 select-all">{recovery.join("\n")}</pre></div>}
@@ -68,8 +71,8 @@ export default function Account() {
             {!s.current && <button className={btn2} onClick={() => run(async () => { await api(`/auth/sessions/${s.id}`, { method: "DELETE" }); await load(); })}>{t("revoke")}</button>}</div>)}</div>
         <div className={`${card} space-y-2`}><h2 className="font-semibold text-red-600">{t("deleteAccount")}</h2><p className="text-sm text-slate-500">{t("deleteAccountHelp")}</p>
           <div className="flex gap-2"><input className={input} type="password" placeholder={t("password")} value={pw} onChange={(e) => setPw(e.target.value)} />
-            <button className={btn2} onClick={() => run(async () => { if (!confirm(t("confirm"))) return; await api("/me/delete", { method: "POST", body: { password: pw } }); await logout(); router.push("/"); })}>{t("delete")}</button></div></div>
+            <ConfirmButton label={t("delete")} title={t("deleteAccount")} description={t("deleteAccountHelp")} onConfirm={async () => { await api("/me/delete", { method: "POST", body: { password: pw } }); await logout(); router.push("/"); }} /></div></div>
       </div>
-    </Shell>
+    </>
   );
 }

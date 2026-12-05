@@ -49,7 +49,7 @@ final class ReceiveViewModel {
             let r: UnlockResponse = try await c.send("POST", "/d/\(request.token)/unlock", body: Body(password: password), authenticated: false)
             downloadToken = r.downloadToken
             await load(model: model)
-        } catch let e as APIError { unlockError = e.code == "invalid_password" ? tr("receive.wrong_password") : e.message; Haptics.error() }
+        } catch let e as APIError { unlockError = e.localizedDescription; Haptics.error() }
         catch { unlockError = error.localizedDescription }
     }
 

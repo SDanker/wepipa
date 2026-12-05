@@ -89,7 +89,10 @@ final class DownloadManager: NSObject {
     }
 
     func delete(_ id: UUID) {
-        if let r = records.first(where: { $0.id == id }), let url = fileURL(r) { try? FileManager.default.removeItem(at: url) }
+        if let r = records.first(where: { $0.id == id }), let url = fileURL(r),
+           !records.contains(where: { $0.id != id && $0.profileID == r.profileID && $0.localPath == r.localPath }) {
+            try? FileManager.default.removeItem(at: url)
+        }
         records.removeAll { $0.id == id }
         persist()
     }
@@ -132,19 +135,19 @@ extension DownloadManager: URLSessionDelegate, URLSessionDownloadDelegate {
         guard let p = Self.parse(downloadTask.taskDescription) else { return }
         let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
-            let body = (try? Data(contentsOf: location)).flatMap { APIClient.parseError(data: $0, status: status).message } ?? "HTTP \(status)"
+            let body = (try? Data(contentsOf: location)).map { APIClient.parseError(data: $0, status: status).localizedDescription } ?? "HTTP \(status)"
             Task { @MainActor [weak self] in self?.finished(id: p.id, localPath: nil, error: body, resumeName: nil) }
             return
         }
         let rel = Self.safeRelativePath(p.rel)
-        let dest = Self.downloadsRoot(p.profile).appendingPathComponent(p.token, isDirectory: true).appendingPathComponent(rel)
+        let stored = "\(p.id.uuidString)/\(rel)"
+        let dest = Self.downloadsRoot(p.profile).appendingPathComponent(stored)
         do {
             try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: dest)
             try FileManager.default.moveItem(at: location, to: dest)
             // Protección de datos: accesible solo tras el primer desbloqueo.
             try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: dest.path)
-            let stored = "\(p.token)/\(rel)"
             Task { @MainActor [weak self] in self?.finished(id: p.id, localPath: stored, error: nil, resumeName: nil) }
         } catch {
             let msg = error.localizedDescription

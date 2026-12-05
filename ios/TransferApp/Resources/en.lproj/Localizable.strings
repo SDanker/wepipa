@@ -55,6 +55,11 @@
 "dl.save_photos" = "Save to Photos";
 "dl.saved_photos" = "Saved to Photos.";
 "error.connection_lost" = "Connection lost. Tap Retry to continue where it left off.";
+"error.file_changed" = "The file changed or could not be read.";
+"error.file_read" = "Could not read the file. %@";
+"error.invalid_response" = "The server returned an unexpected response.";
+"error.session_invalid" = "Your session is no longer valid. Please log in again.";
+"error.storage_full" = "The server does not have enough space.";
 "error.transfer_gone" = "The transfer no longer exists on the server (expired or deleted).";
 "home.expiring_soon" = "Expiring soon";
 "home.hello" = "Hello, %@";

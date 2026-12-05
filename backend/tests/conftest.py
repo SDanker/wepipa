@@ -3,14 +3,15 @@ import shutil
 import tempfile
 from pathlib import Path
 
-STORAGE = Path(os.environ.get("STORAGE_CONTAINER_PATH") or tempfile.mkdtemp(prefix="transfer-test-"))
+_storage_dir = tempfile.TemporaryDirectory(prefix="transfer-test-")
+STORAGE = Path(_storage_dir.name)
 (STORAGE / ".transfer-storage-marker").write_text("ok")
 os.environ.update({
     "SECRET_KEY": "x" * 48,
     "DB_NULL_POOL": "1",
     "DATABASE_URL": os.environ.get("TEST_DATABASE_URL", "postgresql+asyncpg://transfer:transfer@127.0.0.1:55433/transfer"),
     "REDIS_URL": os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:56380/0"),
-    "STORAGE_CONTAINER_PATH": str(STORAGE),  # evita doble import (tests.conftest vs conftest)
+    "STORAGE_CONTAINER_PATH": str(STORAGE),
     "MAX_STORAGE_BYTES": "100000",       # cuota diminuta: nunca se llena el disco real
     "MIN_FREE_DISK_BYTES": "1000",
     "CHUNK_MAX_BYTES": "50000",

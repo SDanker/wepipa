@@ -1,10 +1,11 @@
 import { createSHA256 } from "hash-wasm";
-import { api, ApiError } from "./api";
+import { api } from "./api";
+import { errorKey, type Key } from "./i18n";
 
 export type Item = { file: File; path: string };
 export type JobState = "preparing" | "uploading" | "paused" | "completing" | "done" | "error" | "cancelled";
 export type Snapshot = {
-  state: JobState; sent: number; total: number; speed: number; eta: number; error?: string;
+  state: JobState; sent: number; total: number; speed: number; eta: number; error?: { key: Key; path?: string };
   result?: any; fileProgress: number[]; hashing?: number;
 };
 export type Meta = { title?: string; message?: string; sender_name?: string; sender_email?: string; recipient_email?: string;
@@ -12,12 +13,15 @@ export type Meta = { title?: string; message?: string; sender_name?: string; sen
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function sha256(file: File, onProgress: (f: number) => void): Promise<string> {
+async function sha256(file: File, signal: AbortSignal, onProgress: (f: number) => void): Promise<string> {
   const h = await createSHA256();
   h.init();
   const step = 8 * 1024 * 1024;
   for (let off = 0; off < file.size; off += step) {
-    h.update(new Uint8Array(await file.slice(off, off + step).arrayBuffer()));
+    signal.throwIfAborted();
+    const chunk = await file.slice(off, off + step).arrayBuffer();
+    signal.throwIfAborted();
+    h.update(new Uint8Array(chunk));
     onProgress(Math.min(1, (off + step) / file.size));
   }
   return h.digest("hex");
@@ -28,9 +32,11 @@ export class UploadJob {
   snap: Snapshot;
   private transfer: any = null;
   private token = "";
-  private xhr: XMLHttpRequest | null = null;
+  private requests = new Set<XMLHttpRequest>();
+  private cancellation = new AbortController();
+  private preparation?: Promise<void>;
   private paused = false;
-  private cancelled = false;
+  private get cancelled() { return this.cancellation.signal.aborted; }
   private samples: { t: number; b: number }[] = [];
   private received: number[] = [];
   constructor(private items: Item[], private meta: Meta, private platform: string, private chunkSize: number,
@@ -43,39 +49,48 @@ export class UploadJob {
 
   async start() {
     try {
-      if (this.resume) {
-        this.token = this.resume.token;
-        this.transfer = await api(`/transfers/${this.resume.id}`, { headers: { "X-Manage-Token": this.token } });
-        this.items = this.matchItems();
-      } else {
-        const files: any[] = [];
-        for (let i = 0; i < this.items.length; i++) {
-          const it = this.items[i];
-          files.push({ name: it.file.name, size: it.file.size, relative_path: it.path, mime: it.file.type || undefined,
-            sha256: await sha256(it.file, (f) => this.emit({ hashing: (i + f) / this.items.length })) });
-        }
-        this.emit({ hashing: undefined });
-        const key = crypto.randomUUID();
-        this.transfer = await api("/transfers", { method: "POST", headers: { "Idempotency-Key": key, "X-Client-Platform": this.platform }, body: { ...this.meta, files } });
-        this.token = this.transfer.manage_token;
-        try { localStorage.setItem(`upload:${this.transfer.id}`, JSON.stringify({ id: this.transfer.id, token: this.token, title: this.meta.title ?? null, total: this.snap.total, ts: Date.now() })); } catch {}
-      }
+      this.preparation = this.prepare();
+      await this.preparation;
+      if (this.cancelled) return;
       this.received = this.transfer.files.map((f: any) => f.received_bytes);
       await this.run();
     } catch (e) { this.fail(e); }
   }
 
+  private async prepare() {
+    if (this.resume) {
+      this.token = this.resume.token;
+      this.transfer = await api(`/transfers/${this.resume.id}`, { headers: { "X-Manage-Token": this.token } });
+      this.items = this.matchItems();
+    } else {
+      const files: any[] = [];
+      for (let i = 0; i < this.items.length; i++) {
+        const it = this.items[i];
+        files.push({ name: it.file.name, size: it.file.size, relative_path: it.path, mime: it.file.type || undefined,
+          sha256: await sha256(it.file, this.cancellation.signal, (f) => this.emit({ hashing: (i + f) / this.items.length })) });
+      }
+      this.cancellation.signal.throwIfAborted();
+      this.emit({ hashing: undefined });
+      const key = crypto.randomUUID();
+      this.transfer = await api("/transfers", { method: "POST", headers: { "Idempotency-Key": key, "X-Client-Platform": this.platform }, body: { ...this.meta, files } });
+      this.token = this.transfer.manage_token;
+      try { localStorage.setItem(`upload:${this.transfer.id}`, JSON.stringify({ id: this.transfer.id, token: this.token, title: this.meta.title ?? null, total: this.snap.total, ts: Date.now() })); } catch {}
+    }
+  }
+
   private matchItems(): Item[] {
     return this.transfer.files.map((f: any) => {
       const it = this.items.find((i) => i.path === f.relative_path && i.file.size === f.size);
-      if (!it) throw { status: 0, code: "file_mismatch", message: `Falta el archivo ${f.relative_path}` } as ApiError;
+      if (!it) throw { code: "file_mismatch", path: f.relative_path };
       return it;
     });
   }
 
-  private fail(e: any) {
+  private fail(cause: unknown) {
     if (this.cancelled) return;
-    this.emit({ state: "error", error: e?.message ?? String(e) });
+    const key = errorKey(cause);
+    const path = key === "fileMismatch" ? (cause as { path?: string }).path : undefined;
+    this.emit({ state: "error", error: { key, path } });
   }
 
   private async run() {
@@ -91,10 +106,11 @@ export class UploadJob {
       }
     };
     await Promise.all([worker(), worker(), worker()]);
+    while (this.paused && !this.cancelled) await sleep(200);
     if (this.cancelled) return;
-    if (this.paused) return;
     this.emit({ state: "completing" });
     const res = await api(`/transfers/${this.transfer.id}/complete`, { method: "POST", headers: { "X-Manage-Token": this.token } });
+    if (this.cancelled) return;
     try { localStorage.removeItem(`upload:${this.transfer.id}`); } catch {}
     this.emit({ state: "done", result: { ...res, manage_token: this.token }, sent: this.snap.total, eta: 0 });
   }
@@ -115,7 +131,7 @@ export class UploadJob {
         if (e?.aborted) continue;               // pausa: se reintenta el mismo fragmento
         if (e?.status === 409 && e.details?.expected_offset !== undefined) { offset = e.details.expected_offset; this.received[idx] = offset; continue; }
         if (e?.status && e.status < 500 && e.status !== 429 && e.status !== 0) throw e;   // errores definitivos
-        if (++attempt > 8) throw { status: 0, code: "network", message: "Conexión perdida. Reintente para reanudar." } as ApiError;
+        if (++attempt > 8) throw { code: "network" };
         await sleep(Math.min(1000 * 2 ** attempt, 30000));
         try { const h = await fetch(`/api/v1/uploads/${f.id}`, { method: "HEAD", headers: { "X-Manage-Token": this.token } });
               const o = Number(h.headers.get("Upload-Offset")); if (h.ok && !isNaN(o)) { offset = o; this.received[idx] = o; } } catch {}
@@ -126,7 +142,8 @@ export class UploadJob {
   private putChunk(idx: number, fid: string, offset: number, blob: Blob): Promise<void> {
     return new Promise((resolve, reject) => {
       const x = new XMLHttpRequest();
-      this.xhr = x;
+      this.requests.add(x);
+      x.onloadend = () => this.requests.delete(x);
       x.open("PUT", `/api/v1/uploads/${fid}`);
       x.setRequestHeader("X-Manage-Token", this.token);
       x.setRequestHeader("Upload-Offset", String(offset));
@@ -156,15 +173,30 @@ export class UploadJob {
     this.emit({ sent, fileProgress: fp, speed, eta: speed > 0 ? (this.snap.total - sent) / speed : Infinity });
   }
 
-  pause() { if (this.snap.state !== "uploading") return; this.paused = true; this.xhr?.abort(); this.emit({ state: "paused", speed: 0 }); }
+  pause() {
+    if (this.snap.state !== "uploading") return;
+    this.paused = true;
+    for (const request of this.requests) request.abort();
+    this.emit({ state: "paused", speed: 0 });
+  }
   resumeUpload() { if (this.snap.state !== "paused") return; this.paused = false; this.emit({ state: "uploading" }); }
   async cancel() {
-    this.cancelled = true; this.xhr?.abort();
+    this.cancellation.abort();
+    for (const request of this.requests) request.abort();
+    // Si el POST ya salió, esperamos su respuesta para poder eliminar la reserva.
+    try { await this.preparation; } catch {}
     if (this.transfer) {
-      try { await api(`/transfers/${this.transfer.id}`, { method: "DELETE", headers: { "X-Manage-Token": this.token } }); } catch {}
+      try { await api(`/transfers/${this.transfer.id}`, { method: "DELETE", headers: { "X-Manage-Token": this.token } }); }
+      catch (error) {
+        if ((error as { status?: number })?.status !== 404) {
+          this.emit({ state: "error", error: { key: errorKey(error) } });
+          return false;
+        }
+      }
       try { localStorage.removeItem(`upload:${this.transfer.id}`); } catch {}
     }
     this.emit({ state: "cancelled" });
+    return true;
   }
 }
 

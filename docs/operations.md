@@ -9,7 +9,9 @@ Apunte el túnel a `http://127.0.0.1:8200`. Restricciones a considerar:
 - `/metrics` y `/health/ready` no se enrutan hacia el exterior (404); Prometheus los consulta dentro de la red `internal`.
 
 ## Respaldo y restauración
-`scripts/backup.sh` vuelca solo PostgreSQL (usuarios, configuración, permisos, personalización) con rotación (`BACKUP_KEEP`, 14 por defecto). Los archivos transferidos no se respaldan. `scripts/restore.sh <archivo>` restaura; el worker reconcilia después los contadores y elimina huérfanos. No use snapshots del volumen de archivos: conservarían archivos vencidos.
+`scripts/backup.sh` vuelca solo PostgreSQL (usuarios, configuración, permisos, personalización) con rotación (`BACKUP_KEEP`, 14 por defecto). Los archivos transferidos no se respaldan.
+
+`scripts/restore.sh <archivo>` importa el respaldo en una base temporal. PostgreSQL necesita espacio para ambas bases durante la operación. Tras validar la importación, el script intercambia los nombres en una transacción y vuelve a iniciar los servicios que estaban activos. Si falla el arranque, conserva la base anterior con el nombre `transfer_previous_…` que muestra en pantalla. El worker reconcilia después los contadores y elimina huérfanos. No use snapshots del volumen de archivos: conservarían archivos vencidos.
 
 ## Worker
 Pasada cada `CLEANUP_INTERVAL_SECONDS` (60 s): vence transferencias, abandona cargas incompletas (`INCOMPLETE_UPLOAD_TTL_HOURS`), borra físicamente con reintentos, elimina directorios huérfanos con nombre UUID (nunca otros archivos) y, cada hora, reconcilia contadores, detecta archivos faltantes y purga metadatos antiguos (`RECORD_RETENTION_DAYS`). Un bloqueo asesor de PostgreSQL impide pasadas simultáneas. Ejecución manual: `POST /api/v1/admin/cleanup/run`.

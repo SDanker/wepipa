@@ -42,7 +42,8 @@ final class ServerSetupViewModel {
             needsUpdate = AppModel.isOlder(AppModel.appVersion, than: c.minAppVersion)
             phase = needsUpdate ? .failed(tr("server.error.update_required")) : .ok
         } catch let e as APIError {
-            phase = .failed(e.status == 0 ? tr("server.error.unreachable") + " (\(e.message))" : e.message)
+            let description = e.localizedDescription
+            phase = .failed(e.code == "network" ? tr("server.error.unreachable") + " (\(description))" : description)
         } catch { phase = .failed(error.localizedDescription) }
     }
 }

@@ -1,12 +1,54 @@
 #!/usr/bin/env bash
-# Restaura un respaldo de base de datos. DESTRUCTIVO: reemplaza la base actual.
+# Importa y valida el respaldo antes de sustituir la base activa.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-F="${1:?Uso: restore.sh <archivo.sql.gz>}"
-read -r -p "Esto reemplaza TODA la base de datos actual. Escriba RESTAURAR para continuar: " a
-[[ "$a" == "RESTAURAR" ]] || { echo "Cancelado"; exit 1; }
-docker compose stop backend worker
-docker compose exec -T postgres psql -U transfer -d postgres -c "DROP DATABASE transfer WITH (FORCE);" -c "CREATE DATABASE transfer OWNER transfer;"
-gunzip -c "$F" | docker compose exec -T postgres psql -U transfer -d transfer -v ON_ERROR_STOP=1
-docker compose up -d backend worker
-echo "Restaurado. El worker reconcilia el espacio y elimina archivos huérfanos en su próximo ciclo completo."
+file="${1:?Uso: restore.sh <archivo.sql.gz>}"
+[[ -f "$file" && -r "$file" ]] || { echo "No se puede leer el respaldo: $file" >&2; exit 1; }
+read -r -p "Esto reemplaza la base actual. Escriba RESTAURAR para continuar: " answer
+[[ "$answer" == RESTAURAR ]] || { echo "Cancelado"; exit 1; }
+
+# pg_dump escribe esta marca sólo después de completar los objetos y los datos.
+if ! gzip -dc -- "$file" | tail -n 8 | grep -Fx -- '-- PostgreSQL database dump complete' > /dev/null; then
+    echo "El respaldo está dañado o incompleto" >&2
+    exit 1
+fi
+
+suffix="$(date -u +%Y%m%d%H%M%S)_$$_$RANDOM"
+staging="transfer_restore_$suffix"
+previous="transfer_previous_$suffix"
+psql=(docker compose exec -T postgres psql -X -U transfer -v ON_ERROR_STOP=1)
+services=()
+restart=0
+cleanup() {
+    status=$?
+    "${psql[@]}" -d postgres -c "DROP DATABASE IF EXISTS $staging" || status=1
+    if ((restart)); then docker compose start "${services[@]}" || status=1; fi
+    exit "$status"
+}
+"${psql[@]}" -d postgres -c "CREATE DATABASE $staging TEMPLATE template0"
+trap cleanup EXIT
+gzip -dc -- "$file" | "${psql[@]}" -d "$staging" --single-transaction -f - > /dev/null
+# Un gzip vacío también se importa sin error. Exigir las tablas de la aplicación.
+"${psql[@]}" -d "$staging" -c 'SELECT version_num FROM alembic_version; SELECT id FROM users LIMIT 0; SELECT id FROM transfers LIMIT 0;' > /dev/null
+
+running=$(docker compose ps --services --status running)
+while IFS= read -r service; do
+    case "$service" in backend|worker|notification-worker|postgres-exporter) services+=("$service");; esac
+done <<< "$running"
+if ((${#services[@]})); then
+    restart=1
+    docker compose stop "${services[@]}"
+fi
+# Ambos cambios de nombre se confirman juntos. Si alguno falla, transfer sigue siendo la original.
+"${psql[@]}" -d postgres --single-transaction -f - <<SQL
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'transfer';
+ALTER DATABASE transfer RENAME TO $previous;
+ALTER DATABASE $staging RENAME TO transfer;
+SQL
+echo "Base anterior conservada como $previous hasta verificar el arranque."
+if ((restart)); then
+    docker compose up -d --wait "${services[@]}"
+    restart=0
+fi
+"${psql[@]}" -d postgres -c "DROP DATABASE $previous"
+echo "Restaurado."
