@@ -9,7 +9,6 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Header, Request, Response
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select, text
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import metrics, storage
@@ -172,8 +171,13 @@ async def create_transfer(
     await rate_limit(f"create:{user.id if user else client_ip(request)}", 60, 3600)
     storage.require_available()
 
-    # Idempotencia: la misma clave devuelve la transferencia ya creada (sin volver a reservar espacio).
+    # Serializa las solicitudes con la misma clave hasta que la transferencia y sus archivos sean visibles.
+    idempotency_key = idempotency_key or None
     if idempotency_key:
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"transfer-create:{idempotency_key}"},
+        )
         existing = (await session.execute(select(Transfer).where(Transfer.idempotency_key == idempotency_key))
                     ).scalar_one_or_none()
         if existing:
@@ -250,14 +254,7 @@ async def create_transfer(
         )
         session.add(tf)
         files.append(tf)
-    try:
-        await session.commit()
-    except IntegrityError:  # carrera de idempotencia
-        await session.rollback()
-        existing = (await session.execute(select(Transfer).where(Transfer.idempotency_key == idempotency_key))
-                    ).scalar_one()
-        response.status_code = 200
-        return transfer_out(existing, await _files(session, existing.id))
+    await session.commit()
     metrics.TRANSFERS_CREATED.labels(t.source).inc()
     return transfer_out(t, files, manage_token)
 

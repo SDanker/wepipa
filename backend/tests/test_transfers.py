@@ -241,6 +241,27 @@ async def test_idempotency_key(client, user):
     assert s["reserved_bytes"] == 100
 
 
+@pytest.mark.parametrize("same_owner", [True, False])
+async def test_concurrent_transfer_creation_with_same_key(client, user, admin, same_owner):
+    headers = {"Idempotency-Key": "simultaneous-upload", "X-Client-Platform": "ios"}
+    body = {"files": [{"name": "a.bin", "size": 80000}]}
+    responses = await asyncio.gather(
+        client.post("/api/v1/transfers", headers={**user, **headers}, json=body),
+        client.post("/api/v1/transfers", headers={**(user if same_owner else admin), **headers}, json=body),
+    )
+    created = next(r for r in responses if r.status_code == 201)
+    repeated = next(r for r in responses if r is not created)
+    if same_owner:
+        assert repeated.status_code == 200
+        assert repeated.json()["id"] == created.json()["id"]
+        assert repeated.json()["files"] == created.json()["files"]
+        assert "manage_token" not in repeated.json()
+    else:
+        assert repeated.status_code == 409
+        assert repeated.json()["error"]["code"] == "idempotency_conflict"
+    assert (await sql("SELECT reserved_bytes FROM storage_state")) == [(80000,)]
+
+
 async def test_limits_and_expiration_validation(client, user):
     assert (await client.post("/api/v1/transfers", headers=user, json={"files": [{"name": "a", "size": 80001}]})).status_code == 413
     assert (await client.post("/api/v1/transfers", headers=user, json={"files": [{"name": "a", "size": 1}], "expires_in_seconds": 99999999})).status_code == 422
