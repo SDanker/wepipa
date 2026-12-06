@@ -13,15 +13,15 @@
 | Respuesta oportuna | El administrador elimina la transferencia o descarta la denuncia (acción inmediata y auditada) |
 | Antivirus | ClamAV opcional (`docs/integrations.md`); falla cerrado |
 | Bloquear usuarios abusivos | Admin → *Usuarios* → desactivar (revoca sesiones) |
-| Contacto publicado | **Debe agregarlo usted** en la política de privacidad y en App Store Connect (campo *URL de soporte*) |
+| Contacto publicado | [Soporte de We Pipa](https://we.pipa.one/support) |
 | Filtrado de contenido | **No hay filtrado automático de imágenes**; si deja `ALLOW_GUEST_UPLOADS=false` (valor por defecto) y registro cerrado, el riesgo UGC es mínimo. Evalúe esto antes de abrir cargas públicas. |
 
 Recomendación para la primera publicación: **cargas anónimas deshabilitadas y registro cerrado o por invitación** (valores por defecto).
 
 ## Ficha de la app
 1. **Capturas** para iPhone 6.9″ y iPad 13″ (obligatorias para el tamaño más grande), en español e inglés.
-2. **URL de política de privacidad** (obligatoria): publique `docs/privacy-policy.md` adaptada y enlácela; la app abre `<servidor>/privacy` desde Perfil (cree esa página en su servidor o cambie el enlace en `ProfileView`).
-3. **URL de soporte** y contacto.
+2. **URL de política de privacidad** (obligatoria): [Política de privacidad de We Pipa](https://we.pipa.one/privacy), accesible desde Perfil.
+3. **URL de soporte:** [Soporte de We Pipa](https://we.pipa.one/support).
 4. **Clasificación por edades:** responda el cuestionario (la app no crea contenido por sí misma; si habilita cargas públicas, indique contenido generado por usuarios).
 5. **Etiquetas de privacidad (App Privacy):** declare, vinculados a la identidad y solo para *funcionalidad de la app* y sin seguimiento: *correo electrónico*, *ID de usuario*, *ID de dispositivo* (token push), *otro contenido del usuario* y *fotos o videos* (los archivos que el usuario elige enviar). Coincide con `PrivacyInfo.xcprivacy`.
 6. **Notas para el revisor (crítico):** la app necesita un servidor propio. Indique: URL de un servidor de demostración activo, **usuario y contraseña de prueba** (sin 2FA), y cómo probar Share Extension, push y widgets. Sin esto la revisión suele rechazarse por no poder iniciar sesión (Guideline 2.1).
