@@ -24,6 +24,12 @@ struct WePipa: App {
         }
         #if os(macOS)
         .defaultSize(width: 960, height: 700)
+        .commands {
+            CommandGroup(after: .windowArrangement) {
+                Button("dropwidget.toggle") { DropWidgetController.shared.toggle() }
+                    .keyboardShortcut("u", modifiers: [.command, .shift])
+            }
+        }
         #endif
         .onChange(of: scenePhase) { _, new in
             switch new {
@@ -39,7 +45,10 @@ struct WePipa: App {
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = self
-        Task { @MainActor in AppModel.shared.startServices() }
+        Task { @MainActor in
+            AppModel.shared.startServices()
+            DropWidgetController.shared.restore()   // el widget de carga vuelve a abrirse si estaba visible
+        }
     }
 
     func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {

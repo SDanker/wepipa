@@ -46,6 +46,12 @@ struct ProfileView: View {
                         Toggle(isOn: $biometricLock) { Label { Text(LocalizedStringKey(Biometrics.kind == .faceID ? "settings.lock_faceid" : "settings.lock_touchid")) } icon: { Image(systemName: "faceid") } }
                     }
                     Toggle(isOn: $liveActivities) { Label("settings.live_activities", systemImage: "platter.filled.bottom.iphone") }
+                    #if os(macOS)
+                    Toggle(isOn: Binding(get: { DropWidgetController.shared.isVisible },
+                                         set: { DropWidgetController.shared.setVisible($0) })) {
+                        Label("dropwidget.toggle", systemImage: "square.and.arrow.down.on.square")
+                    }
+                    #endif
                 }
 
                 if model.isAdmin { Section { NavigationLink { AdminView() } label: { Label("admin.title", systemImage: "gauge.with.dots.needle.67percent") } } }

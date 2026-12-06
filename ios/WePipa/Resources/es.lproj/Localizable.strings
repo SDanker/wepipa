@@ -54,6 +54,15 @@
 "dl.preview" = "Vista previa";
 "dl.save_photos" = "Guardar en Fotos";
 "dl.saved_photos" = "Guardado en Fotos.";
+"dropwidget.copied" = "Enlace copiado";
+"dropwidget.copy_link" = "Copiar enlace";
+"dropwidget.drop_here" = "Suelte archivos o carpetas aquí";
+"dropwidget.locked" = "We Pipa está bloqueada. Ábrala para desbloquear.";
+"dropwidget.name" = "We Pipa";
+"dropwidget.need_login" = "Inicie sesión en We Pipa para subir archivos.";
+"dropwidget.open_app" = "Abrir We Pipa";
+"dropwidget.or_click" = "o haga clic para elegirlos";
+"dropwidget.toggle" = "Widget de carga";
 "error.connection_lost" = "Se perdió la conexión. Toque Reintentar para continuar donde quedó.";
 "error.file_changed" = "El archivo cambió o no se pudo leer.";
 "error.file_read" = "No se pudo leer el archivo. %@";
