@@ -33,6 +33,28 @@ async def test_sessions_list_and_remote_revoke(client, admin):
     assert (await client.get("/api/v1/me", headers={"Authorization": f"Bearer {other['access_token']}"})).status_code == 401
 
 
+async def test_change_password_keeps_current_session_and_revokes_others(client, user):
+    old_login = {"email": "u@example.com", "password": "user-password-123"}
+    other = (await client.post("/api/v1/auth/login", json=old_login)).json()
+    other_headers = {"Authorization": f"Bearer {other['access_token']}"}
+    device = await client.post("/api/v1/devices", headers=other_headers, json={"token": "a" * 64})
+    assert device.status_code == 201
+    path = "/api/v1/auth/change-password"
+    body = {"current_password": old_login["password"], "new_password": "replacement-password"}
+    assert (await client.post(path, json=body)).status_code == 401
+    incorrect = await client.post(path, headers=user, json={**body, "current_password": "wrong"})
+    assert incorrect.status_code == 403 and incorrect.json()["error"]["code"] == "incorrect_current_password"
+    assert (await client.post(path, headers=user, json={**body, "new_password": "short"})).status_code == 422
+    assert (await client.get("/api/v1/me", headers=other_headers)).status_code == 200
+
+    assert (await client.post(path, headers=user, json=body)).status_code == 204
+    assert (await client.get("/api/v1/me", headers=user)).status_code == 200
+    assert (await client.get("/api/v1/me", headers=other_headers)).status_code == 401
+    assert (await client.get("/api/v1/devices", headers=user)).json() == []
+    assert (await client.post("/api/v1/auth/login", json=old_login)).status_code == 401
+    assert (await client.post("/api/v1/auth/login", json={**old_login, "password": body["new_password"]})).status_code == 200
+
+
 async def test_logout_and_account_deletion(client, admin):
     await client.post("/api/v1/admin/users", headers=admin, json={"email": "d@example.com", "password": "delete-me-please"})
     login = (await client.post("/api/v1/auth/login", json={"email": "d@example.com", "password": "delete-me-please"})).json()

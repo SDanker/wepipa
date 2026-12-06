@@ -249,6 +249,35 @@ class ResetIn(TokenIn):
     password: str = Field(min_length=10, max_length=256)
 
 
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=10, max_length=256)
+
+
+@router.post("/auth/change-password", status_code=204)
+async def change_password(body: ChangePasswordIn, request: Request, user: User = Depends(require_user),
+                          session: AsyncSession = Depends(get_session)):
+    await rate_limit(f"change-password:{user.id}", 10, 900)
+    current_hash = user.password_hash
+    if not await verify_password(current_hash, body.current_password):
+        raise AppError(403, "incorrect_current_password", "La contraseña actual es incorrecta")
+    result = await session.execute(
+        update(User).where(User.id == user.id, User.password_hash == current_hash, User.is_active.is_(True))
+        .values(password_hash=await hash_password(body.new_password))
+    )
+    if result.rowcount == 0:
+        raise AppError(403, "incorrect_current_password", "La contraseña actual es incorrecta")
+    revoked = await session.scalars(
+        update(AuthSession).where(
+            AuthSession.user_id == user.id, AuthSession.id != request.state.session_id,
+            AuthSession.revoked_at.is_(None),
+        ).values(revoked_at=utcnow()).returning(AuthSession.id)
+    )
+    await session.execute(delete(Device).where(Device.session_id.in_(revoked.all())))
+    await runtime.audit(session, str(user.id), "user.password_changed", str(user.id))
+    await session.commit()
+
+
 @router.post("/auth/verify-email", status_code=204)
 async def verify_email(body: TokenIn, session: AsyncSession = Depends(get_session)):
     user = await accounts.consume_token(session, body.token, "verify_email")

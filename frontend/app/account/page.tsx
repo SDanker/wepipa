@@ -1,7 +1,7 @@
 "use client";
 import QRCode from "qrcode";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
 import ConfirmButton from "@/components/ConfirmButton";
 import { useApp } from "@/components/AppProvider";
@@ -10,6 +10,71 @@ import { dateTime } from "@/lib/format";
 import { errorKey, type Key } from "@/lib/i18n";
 
 const PREFS: [string, string][] = [["complete", "nComplete"], ["error", "nError"], ["downloaded", "nDownloaded"], ["expiring", "nExpiring"], ["expired", "nExpired"], ["received", "nReceived"], ["admin", "nAdmin"]];
+
+function ChangePassword({ onChanged }: { onChanged: () => void }) {
+  const { t } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Key>();
+  const [changed, setChanged] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const newPassword = data.get("newPassword");
+    setChanged(false);
+    if (newPassword !== data.get("confirmation")) {
+      setError("passwordMismatch");
+      return;
+    }
+    if (typeof newPassword !== "string" || [...newPassword].length < 10 || [...newPassword].length > 256) {
+      setError("passwordLength");
+      return;
+    }
+    setError(undefined);
+    setBusy(true);
+    try {
+      await api("/auth/change-password", {
+        method: "POST",
+        body: { current_password: data.get("currentPassword"), new_password: newPassword },
+      });
+      form.reset();
+      setChanged(true);
+      onChanged();
+    } catch (e) {
+      setError(errorKey(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className={`${card} space-y-3`} onSubmit={submit} aria-labelledby="change-password-heading">
+      <h2 id="change-password-heading" className="font-semibold">{t("changePassword")}</h2>
+      <fieldset disabled={busy} className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="space-y-1 text-sm">
+            <span>{t("currentPassword")}</span>
+            <input name="currentPassword" className={input} type="password" autoComplete="current-password" required />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>{t("newPassword")}</span>
+            <input name="newPassword" className={input} type="password" autoComplete="new-password" aria-describedby="password-length" required />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>{t("confirmPassword")}</span>
+            <input name="confirmation" className={input} type="password" autoComplete="new-password" required />
+          </label>
+        </div>
+        <p id="password-length" className="text-sm text-slate-500">{t("passwordLength")}</p>
+        <button className={btn} type="submit">{t("changePassword")}</button>
+      </fieldset>
+      {error && <p className="text-sm text-red-600" role="alert">{t(error)}</p>}
+      {changed && <p className="text-sm text-green-600" role="status">{t("passwordChanged")}</p>}
+    </form>
+  );
+}
 
 function Notifications() {
   const { t, user } = useApp(); const [p, setP] = useState<any>(null); const [devs, setDevs] = useState<any[]>([]);
@@ -54,6 +119,7 @@ export default function Account() {
       <div className="space-y-4">
         {user && !user.email_verified && <div className={`${card} flex items-center justify-between text-sm`}>{t("unverified")}
           <button className={btn2} onClick={() => run(async () => { await api("/auth/resend-verification", { method: "POST" }); setInfo("checkMail"); })}>{t("resend")}</button></div>}
+        <ChangePassword onChanged={() => { load().catch(() => {}); }} />
         <div className={`${card} space-y-3`}>
           <div className="flex items-center justify-between"><h2 className="font-semibold">{t("twofa")}</h2><span className="text-sm">{user?.totp_enabled ? t("twofaOn") : t("twofaOff")}</span></div>
           {!user?.totp_enabled && !setup && <button className={btn} onClick={() => run(async () => { const s = await api("/auth/2fa/setup", { method: "POST" }); setSetup(s); setQr(await QRCode.toDataURL(s.otpauth_uri, { width: 200, margin: 1 })); })}>{t("enable")}</button>}
