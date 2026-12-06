@@ -8,6 +8,7 @@ export default function SupportPage() {
       <h1 className="page-title">Soporte de We Pipa</h1>
       <section>
         <h2 className="text-xl font-semibold">¿Necesitas ayuda con la app?</h2>
+        <p>Escribe a <a className="underline" href="mailto:seba.danker@icloud.com">seba.danker@icloud.com</a> para recibir ayuda por correo.</p>
         <p>Describe qué intentabas hacer, qué mensaje apareció y qué versión de la app o del navegador usas.
           Las incidencias son públicas. Omite datos personales, contraseñas, archivos y enlaces de descarga.</p>
         <a className="underline" href="https://github.com/SDanker/wepipa/issues/new">Abrir una consulta técnica en GitHub</a>

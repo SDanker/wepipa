@@ -30,6 +30,7 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-semibold">Control de tus datos</h2>
         <p>Puedes gestionar tus sesiones y eliminar tus transferencias. Para borrar tu cuenta y tus transferencias,
           abre «Perfil» en la app o «Cuenta» en la web y selecciona «Eliminar mi cuenta».</p>
+        <p>Para consultas de privacidad o solicitudes sobre tus datos personales, escribe a <a className="underline" href="mailto:seba.danker@icloud.com">seba.danker@icloud.com</a>.</p>
         <Link className="underline" href="/support">Ayuda y contacto de We Pipa</Link>
       </section>
     </article>
