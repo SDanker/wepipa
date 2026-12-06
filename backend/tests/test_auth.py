@@ -1,4 +1,49 @@
+import asyncio
+from urllib.parse import parse_qs, urlsplit
+
+from sqlalchemy import text
+
+from app.db import engine
 from tests.conftest import make_transfer  # noqa: F401
+
+
+async def test_registration_invitation_is_admin_only_and_single_use(client, admin, user):
+    create_path = "/api/v1/admin/invitations"
+    accept_path = "/api/v1/auth/accept-invitation"
+    assert (await client.post(create_path)).status_code == 401
+    assert (await client.post(create_path, headers=user)).status_code == 403
+    invitation = await client.post(create_path, headers=admin)
+    assert invitation.status_code == 201
+    link = urlsplit(invitation.json()["url"])
+    assert link.path == "/register"
+    token = parse_qs(link.query)["invite"][0]
+    password = "invited-password-123"
+
+    duplicate = await client.post(accept_path, json={"token": token, "email": "u@example.com", "password": password})
+    assert duplicate.status_code == 409
+
+    responses = await asyncio.gather(*(
+        client.post(accept_path, json={"token": token, "email": email, "password": password, "role": "admin"})
+        for email in ("invitee@example.com", "second@example.com")
+    ))
+    assert sorted(r.status_code for r in responses) == [201, 400]
+    rejected = next(r for r in responses if r.status_code == 400)
+    assert rejected.json()["error"]["code"] == "invalid_invitation"
+    created = next(r for r in responses if r.status_code == 201).json()["user"]
+    assert created["role"] == "user" and created["email_verified"] is False
+    assert (await client.post("/api/v1/auth/login", json={"email": created["email"], "password": password})).status_code == 200
+
+
+async def test_expired_registration_invitation(client, admin):
+    invitation = await client.post("/api/v1/admin/invitations", headers=admin)
+    token = parse_qs(urlsplit(invitation.json()["url"]).query)["invite"][0]
+    async with engine.begin() as connection:
+        await connection.execute(text("UPDATE user_invitations SET expires_at = now() - interval '1 minute'"))
+    response = await client.post("/api/v1/auth/accept-invitation", json={
+        "token": token, "email": "expired@example.com", "password": "invited-password-123",
+    })
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_invitation"
 
 
 async def test_register_closed_then_open(client, admin):

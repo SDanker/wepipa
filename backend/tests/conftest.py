@@ -34,7 +34,7 @@ from app.main import app, bootstrap  # noqa: E402
 @pytest_asyncio.fixture(autouse=True)
 async def clean():
     async with engine.begin() as c:
-        await c.execute(text("TRUNCATE transfers, users, app_settings, audit_log, daily_stats, storage_state, email_outbox, user_tokens, events, deliveries, webhooks, api_keys, devices, abuse_reports CASCADE"))
+        await c.execute(text("TRUNCATE transfers, users, app_settings, audit_log, daily_stats, storage_state, email_outbox, user_tokens, user_invitations, events, deliveries, webhooks, api_keys, devices, abuse_reports CASCADE"))
     import app.deps as deps
     import redis.asyncio as aioredis
     tmp = aioredis.from_url(os.environ["REDIS_URL"])

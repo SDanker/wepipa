@@ -4,13 +4,14 @@ import uuid
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..db import get_session
 from ..deps import client_ip, rate_limit, require_user
 from ..errors import AppError
-from ..models import AuthSession, Device, Transfer, User, utcnow
+from ..models import AuthSession, Device, Transfer, User, UserInvitation, utcnow
 from ..security import (create_access_token, hash_password, new_token, sha256_hex, tokens_equal,
                         verify_password)
 import pyotp
@@ -31,6 +32,10 @@ class Credentials(BaseModel):
 class RegisterIn(Credentials):
     password: str = Field(min_length=10, max_length=256)
     display_name: str | None = Field(default=None, max_length=200)
+
+
+class AcceptInvitationIn(RegisterIn):
+    token: str = Field(max_length=200)
 
 
 class RefreshIn(BaseModel):
@@ -75,20 +80,42 @@ async def _issue(session: AsyncSession, user: User, device: str | None, platform
     }
 
 
+async def _register_account(session: AsyncSession, body: RegisterIn) -> tuple[User, dict]:
+    user = await session.scalar(
+        insert(User).values(
+            email=body.email.lower(), display_name=body.display_name, password_hash=await hash_password(body.password),
+        ).on_conflict_do_nothing(index_elements=[User.email]).returning(User)
+    )
+    if user is None:
+        raise AppError(409, "email_in_use", "El correo ya está registrado")
+    await accounts.send_verification(session, user)
+    return user, await _issue(session, user, body.device_name, body.platform)
+
+
 @router.post("/auth/register", status_code=201)
 async def register(body: RegisterIn, request: Request, response: Response, session: AsyncSession = Depends(get_session)):
     await rate_limit(f"register:{client_ip(request)}", 10, 3600)
     rt = await runtime.load(session)
     if rt.registration_mode != "open":
         raise AppError(403, "registration_closed", "El registro de usuarios está deshabilitado")
-    email = body.email.lower()
-    if (await session.execute(select(User.id).where(User.email == email))).first():
-        raise AppError(409, "email_in_use", "El correo ya está registrado")
-    user = User(email=email, display_name=body.display_name, password_hash=await hash_password(body.password))
-    session.add(user)
-    await session.flush()
-    await accounts.send_verification(session, user)
-    out = await _issue(session, user, body.device_name, body.platform)
+    _, out = await _register_account(session, body)
+    await session.commit()
+    return _finish(response, out, body.platform)
+
+
+@router.post("/auth/accept-invitation", status_code=201)
+async def accept_invitation(body: AcceptInvitationIn, request: Request, response: Response,
+                            session: AsyncSession = Depends(get_session)):
+    await rate_limit(f"invite-register:{client_ip(request)}", 10, 3600)
+    invitation_id = await session.scalar(
+        delete(UserInvitation).where(
+            UserInvitation.token_hash == sha256_hex(body.token), UserInvitation.expires_at > utcnow(),
+        ).returning(UserInvitation.id)
+    )
+    if invitation_id is None:
+        raise AppError(400, "invalid_invitation", "La invitación no es válida, ya se utilizó o venció")
+    user, out = await _register_account(session, body)
+    await runtime.audit(session, str(user.id), "invitation.accepted", str(invitation_id))
     await session.commit()
     return _finish(response, out, body.platform)
 

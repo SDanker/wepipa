@@ -1,8 +1,9 @@
+import datetime as dt
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import storage
@@ -10,8 +11,8 @@ from ..config import DAY, get_settings
 from ..db import get_session
 from ..deps import get_redis, require_admin
 from ..errors import AppError
-from ..models import AuditLog, AuthSession, DailyStat, Transfer, User, utcnow
-from ..security import hash_password
+from ..models import AuditLog, AuthSession, DailyStat, Transfer, User, UserInvitation, utcnow
+from ..security import hash_password, new_token, sha256_hex
 from ..services import cleanup, runtime
 from .auth import user_out
 from .transfers import transfer_out
@@ -121,6 +122,20 @@ class UserPatch(BaseModel):
 async def list_users(admin: User = Depends(require_admin), session: AsyncSession = Depends(get_session)):
     rows = (await session.execute(select(User).order_by(User.created_at))).scalars().all()
     return [user_out(u) | {"is_active": u.is_active} for u in rows]
+
+
+@router.post("/invitations", status_code=201)
+async def create_invitation(response: Response, admin: User = Depends(require_admin),
+                            session: AsyncSession = Depends(get_session)):
+    now = utcnow()
+    await session.execute(delete(UserInvitation).where(UserInvitation.expires_at <= now))
+    token = new_token(32)
+    invitation = UserInvitation(id=uuid.uuid4(), token_hash=sha256_hex(token), expires_at=now + dt.timedelta(days=2))
+    session.add(invitation)
+    await runtime.audit(session, str(admin.id), "invitation.created", str(invitation.id))
+    await session.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return {"url": f"{settings.public_base_url.rstrip('/')}/register?invite={token}", "expires_at": invitation.expires_at}
 
 
 @router.post("/users", status_code=201)

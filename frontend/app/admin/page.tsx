@@ -45,10 +45,60 @@ function Dashboard() {
   );
 }
 
+function Invitations() {
+  const { t, lang, config } = useApp();
+  const [invitation, setInvitation] = useState<{ url: string; expires_at: string }>();
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<Key>();
+
+  async function create() {
+    setBusy(true);
+    setCopied(false);
+    setError(undefined);
+    try {
+      setInvitation(await api("/admin/invitations", { method: "POST" }));
+    } catch (e) {
+      setError(errorKey(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copy(url: string) {
+    setError(undefined);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      setError("copyInvitationFailed");
+    }
+  }
+
+  return (
+    <section className={`${card} space-y-3`} aria-labelledby="invitations-heading">
+      <h2 id="invitations-heading" className="font-semibold">{t("invitations")}</h2>
+      <p className="text-sm text-slate-500">{t("invitationHelp")}</p>
+      <button type="button" className={btn} disabled={busy} onClick={create}>{t("createInvitation")}</button>
+      {invitation && <div className="space-y-2">
+        <label className="block text-sm" htmlFor="invitation-url">{t("invitationLink")}</label>
+        <div className="flex flex-wrap items-center gap-2">
+          <input id="invitation-url" className={`${input} min-w-0 flex-1`} value={invitation.url} readOnly onFocus={(e) => e.target.select()} />
+          <button type="button" className={btn2} onClick={() => copy(invitation.url)}>{t("copy")}</button>
+          {copied && <span role="status" className="text-sm">{t("copied")}</span>}
+        </div>
+        <p className="text-sm text-slate-500">{t("expiresAt")} {dateTime(invitation.expires_at, config?.timezone ?? "UTC", lang)}</p>
+      </div>}
+      {error && <p role="alert" className="text-sm text-red-600">{t(error)}</p>}
+    </section>
+  );
+}
+
 function Users() {
   const { t } = useApp(); const [list, setList] = useState<any[]>([]); const [f, setF] = useState({ email: "", password: "", role: "user", quota: "" }); const [err, setErr] = useState<Key>();
   const load = useCallback(async () => setList(await api("/admin/users")), []); useEffect(() => { load(); }, [load]);
   return (<div className="space-y-4">
+    <Invitations />
     <form className={`${card} grid gap-2 sm:grid-cols-5`} onSubmit={async (e) => { e.preventDefault(); setErr(undefined); try { await api("/admin/users", { method: "POST", body: { email: f.email, password: f.password, role: f.role, quota_bytes: f.quota ? Math.round(Number(f.quota) * GB) : null } }); setF({ email: "", password: "", role: "user", quota: "" }); load(); } catch (x) { setErr(errorKey(x)); } }}>
       <input className={input} type="email" required placeholder={t("email")} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
       <input className={input} type="password" required minLength={10} placeholder={t("password")} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />

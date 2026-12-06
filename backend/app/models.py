@@ -152,6 +152,13 @@ class UserToken(Base):
     used_at: Mapped[dt.datetime | None] = mapped_column(TS)
 
 
+class UserInvitation(Base):
+    __tablename__ = "user_invitations"
+    id: Mapped[uuid.UUID] = mapped_column(sa.Uuid, primary_key=True, default=uuid.uuid4)
+    token_hash: Mapped[str] = mapped_column(sa.String(64), unique=True)
+    expires_at: Mapped[dt.datetime] = mapped_column(TS)
+
+
 class EmailOutbox(Base):
     __tablename__ = "email_outbox"
     id: Mapped[int] = mapped_column(sa.BigInteger, primary_key=True, autoincrement=True)
