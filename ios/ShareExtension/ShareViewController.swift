@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UserNotifications
 
-/// Share Extension: "Enviar con Transfer" desde Fotos, Archivos, Safari, Mail, etc.
+/// Share Extension: "Enviar con We Pipa" desde Fotos, Archivos, Safari, Mail, etc.
 ///
 /// Limitaciones de las extensiones (≈120 MB de memoria, tiempo limitado, sin sesiones en segundo plano propias):
 /// la extensión SOLO prepara el envío — copia los archivos al App Group (sin cargarlos en RAM), guarda un manifiesto y la
@@ -113,7 +113,7 @@ final class ShareModel: ObservableObject {
         do {
             let data = try JSONEncoder.iso.encode(manifest)
             try data.write(to: folder.appendingPathComponent(Outbox.manifestName), options: .atomic)   // el manifiesto se escribe al final
-        } catch { error = error.localizedDescription; return false }
+        } catch { self.error = error.localizedDescription; return false }
         let c = UNMutableNotificationContent()
         c.title = NSLocalizedString("share.notif.title", comment: "")
         c.body = NSLocalizedString("share.notif.body", comment: "")

@@ -1,7 +1,7 @@
 #include "Base.xcconfig"
 
 APP_BUNDLE_ID = $(BUNDLE_ID_BASE)
-APP_DISPLAY_NAME = Transfer
+APP_DISPLAY_NAME = We Pipa
 APS_ENVIRONMENT = production
 APNS_ENV = production
 SWIFT_OPTIMIZATION_LEVEL = -O

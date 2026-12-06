@@ -2,4 +2,5 @@
 DEVELOPMENT_TEAM = ABCDE12345
 BUNDLE_ID_BASE = com.suempresa.transfer
 ASSOCIATED_DOMAIN = transfer.suempresa.com
-DEFAULT_SERVER_URL = https://transfer.suempresa.com
+// $() evita que // se interprete como un comentario de xcconfig.
+DEFAULT_SERVER_URL = https:/$()/transfer.suempresa.com

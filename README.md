@@ -1,4 +1,4 @@
-# Transfer Platform
+# We Pipa
 
 Plataforma autohospedada de transferencia temporal de archivos (estilo WeTransfer/SwissTransfer): web, API, worker de limpieza y app iOS nativa, todo sobre la misma API, base de datos y almacenamiento.
 

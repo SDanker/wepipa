@@ -15,7 +15,7 @@ used |= {"activity.event." + s for s in "transfer_created transfer_downloaded tr
 used |= {"settings.notif." + s for s in "complete error downloaded expiring expired received admin".split()}
 used |= {"receive.error." + s for s in "expired deleted limit not_found network generic".split()}
 def load(lang):
-    p = os.path.join(root, f"TransferApp/Resources/{lang}.lproj/Localizable.strings")
+    p = os.path.join(root, f"WePipa/Resources/{lang}.lproj/Localizable.strings")
     return set(re.findall(r'^"([^"]+)"\s*=', open(p).read(), re.M))
 es, en = load("es"), load("en")
 bad = False

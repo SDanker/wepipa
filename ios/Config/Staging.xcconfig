@@ -1,7 +1,7 @@
 #include "Base.xcconfig"
 
 APP_BUNDLE_ID = $(BUNDLE_ID_BASE).staging
-APP_DISPLAY_NAME = Transfer Beta
+APP_DISPLAY_NAME = We Pipa Beta
 // TestFlight/Ad Hoc firman con el APNs de producción
 APS_ENVIRONMENT = production
 APNS_ENV = production

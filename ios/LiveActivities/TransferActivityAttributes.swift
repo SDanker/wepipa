@@ -1,5 +1,5 @@
 import Foundation
-#if canImport(ActivityKit)
+#if canImport(ActivityKit) && os(iOS)   // ActivityKit existe en el SDK de macOS, pero sin Live Activities
 import ActivityKit
 
 /// Compartido entre la app (que inicia/actualiza) y la extensión de widgets (que la dibuja).

@@ -11,7 +11,7 @@ DAY = 86400
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore")
 
-    app_name: str = "Transfer"
+    app_name: str = "We Pipa"
     public_base_url: str = "http://localhost:8200"
     app_timezone: str = "America/Santiago"
 
@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str | None = None
     smtp_password: str | None = None
-    smtp_from: str = "Transfer <no-reply@localhost>"
+    smtp_from: str = "We Pipa <no-reply@localhost>"
     smtp_starttls: bool = True
     require_email_verification: bool = False
 

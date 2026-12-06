@@ -25,7 +25,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <div className="app-header-inner">
           <Link href="/" className="brand-link">
             <img src={branding?.logo_url || "/transfer-logo.svg"} alt="" className="h-9 w-auto max-w-20 shrink-0 object-contain" />
-            <span className="truncate">{branding?.name ?? "Transfer"}</span>
+            <span className="truncate">{branding?.name ?? "We Pipa"}</span>
           </Link>
           <nav className="app-nav" aria-label={t("mainNav")}>
             {links.map(({ href, label }) => (

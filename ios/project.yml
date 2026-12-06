@@ -1,9 +1,9 @@
 # Proyecto Xcode generado con XcodeGen (https://github.com/yonaskolb/XcodeGen):  brew install xcodegen && xcodegen generate
 # El .xcodeproj no se versiona: este archivo es la fuente de verdad. Ver docs/ios-build.md.
-name: TransferApp
+name: WePipa
 options:
   developmentLanguage: es
-  deploymentTarget: { iOS: "17.0" }
+  deploymentTarget: { iOS: "17.0", macOS: "14.0" }
   createIntermediateGroups: true
   generateEmptyDirectories: false
   bundleIdPrefix: com.example
@@ -24,21 +24,31 @@ settings:
     CLANG_ENABLE_MODULES: YES
 
 targets:
-  TransferApp:
+  # App multiplataforma: iOS/iPadOS y macOS nativo (SwiftUI). Las extensiones solo se embeben en iOS.
+  WePipa:
     type: application
-    platform: iOS
+    supportedDestinations: [iOS, macOS]
     sources:
-      - path: TransferApp
-        excludes: ["Resources/Info.plist", "Resources/TransferApp.entitlements"]
+      - path: WePipa
+        excludes: ["Resources/Info.plist", "Resources/Info-macOS.plist", "Resources/WePipa.entitlements", "Resources/WePipa-macOS.entitlements"]
       - path: LiveActivities/TransferActivityAttributes.swift
     dependencies:
       - target: ShareExtension
+        destinationFilters: [iOS]
       - target: Widgets
+        destinationFilters: [iOS]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
-        INFOPLIST_FILE: TransferApp/Resources/Info.plist
-        CODE_SIGN_ENTITLEMENTS: TransferApp/Resources/TransferApp.entitlements
+        INFOPLIST_FILE: WePipa/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: WePipa/Resources/WePipa.entitlements
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        SUPPORTS_MACCATALYST: NO
+        "INFOPLIST_FILE[sdk=macosx*]": WePipa/Resources/Info-macOS.plist
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": WePipa/Resources/WePipa-macOS.entitlements
+        "CODE_SIGN_IDENTITY[sdk=macosx*]": Apple Development
+        "ENABLE_HARDENED_RUNTIME[sdk=macosx*]": YES
+        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": ["$(inherited)", "@executable_path/../Frameworks"]
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
@@ -49,8 +59,8 @@ targets:
     sources:
       - path: ShareExtension
         excludes: ["Info.plist", "ShareExtension.entitlements"]
-      - path: TransferApp/Core/Shared
-      - path: TransferApp/Resources
+      - path: WePipa/Core/Shared
+      - path: WePipa/Resources
         includes: ["en.lproj/**", "es.lproj/**"]
     settings:
       base:
@@ -67,8 +77,8 @@ targets:
       - path: Widgets
         excludes: ["Info.plist", "Widgets.entitlements"]
       - path: LiveActivities
-      - path: TransferApp/Core/Shared
-      - path: TransferApp/Resources
+      - path: WePipa/Core/Shared
+      - path: WePipa/Resources
         includes: ["en.lproj/**", "es.lproj/**"]
     settings:
       base:
@@ -78,48 +88,48 @@ targets:
         SKIP_INSTALL: YES
         GENERATE_INFOPLIST_FILE: NO
 
-  TransferAppTests:
+  WePipaTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [TransferAppTests]
+    sources: [WePipaTests]
     dependencies:
-      - target: TransferApp
+      - target: WePipa
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
         GENERATE_INFOPLIST_FILE: YES
 
-  TransferAppUITests:
+  WePipaUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [TransferAppUITests]
+    sources: [WePipaUITests]
     dependencies:
-      - target: TransferApp
+      - target: WePipa
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: TransferApp
+        TEST_TARGET_NAME: WePipa
 
 schemes:
-  TransferApp-Development:
-    build: { targets: { TransferApp: all, ShareExtension: all, Widgets: all } }
+  WePipa-Development:
+    build: { targets: { WePipa: all } }   # las extensiones se compilan como dependencias (solo iOS)
     run: { config: Development }
-    test: { config: Development, targets: [TransferAppTests, TransferAppUITests] }
+    test: { config: Development, targets: [WePipaTests, WePipaUITests] }
     profile: { config: Development }
     analyze: { config: Development }
     archive: { config: Development }
-  TransferApp-Staging:
-    build: { targets: { TransferApp: all, ShareExtension: all, Widgets: all } }
+  WePipa-Staging:
+    build: { targets: { WePipa: all } }   # las extensiones se compilan como dependencias (solo iOS)
     run: { config: Staging }
-    test: { config: Staging, targets: [TransferAppTests] }
+    test: { config: Development, targets: [WePipaTests] }
     profile: { config: Staging }
     analyze: { config: Staging }
-    archive: { config: Staging, customArchiveName: TransferApp-Staging }
-  TransferApp-Production:
-    build: { targets: { TransferApp: all, ShareExtension: all, Widgets: all } }
+    archive: { config: Staging, customArchiveName: WePipa-Staging }
+  WePipa-Production:
+    build: { targets: { WePipa: all } }   # las extensiones se compilan como dependencias (solo iOS)
     run: { config: Production }
-    test: { config: Production, targets: [TransferAppTests] }
+    test: { config: Development, targets: [WePipaTests] }
     profile: { config: Production }
     analyze: { config: Production }
-    archive: { config: Production, customArchiveName: TransferApp }
+    archive: { config: Production, customArchiveName: WePipa }

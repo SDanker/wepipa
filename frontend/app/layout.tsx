@@ -8,7 +8,7 @@ import { dict, requestLanguage } from "@/lib/i18n";
 export async function generateMetadata(): Promise<Metadata> {
   const lang = requestLanguage((await headers()).get("accept-language"));
   return {
-    title: "Transfer",
+    title: "We Pipa",
     description: dict[lang].siteDescription,
     icons: { icon: { url: "/transfer-logo.svg", type: "image/svg+xml" } },
   };

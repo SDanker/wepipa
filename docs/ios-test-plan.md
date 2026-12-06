@@ -1,6 +1,6 @@
 # Plan de pruebas de la app iOS (manual + automatizado)
 
-Automatizado: `TransferAppTests` (XCTest) y `TransferAppUITests` (XCUITest). Todo lo demás requiere dispositivo(s) físicos; marque cada fila al ejecutarla.
+Automatizado: `WePipaTests` (XCTest) y `WePipaUITests` (XCUITest). Todo lo demás requiere dispositivo(s) físicos; marque cada fila al ejecutarla.
 
 | # | Prueba | Cómo | Esperado |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Automatizado: `TransferAppTests` (XCTest) y `TransferAppUITests` (XCUITest). Tod
 | 8 | Wi-Fi ↔ datos móviles | Ajustes: datos móviles desactivados; cambiar de red | Pausa en celular; reanuda al volver Wi-Fi; aviso si >100 MB en celular |
 | 9 | Cierre forzado | Deslizar la app fuera durante la carga; reabrir | Reconcilia y continúa desde el offset del servidor |
 | 10 | Reinicio del dispositivo | Reiniciar durante la carga; abrir la app | Igual que 9 |
-| 11 | Share Extension | Fotos/Archivos/Safari/Mail → Compartir → Transfer | Prepara; notificación; la app toma el envío y lo sube |
+| 11 | Share Extension | Fotos/Archivos/Safari/Mail → Compartir → We Pipa | Prepara; notificación; la app toma el envío y lo sube |
 | 12 | Universal Link | Abrir `https://<dominio>/d/<token>` desde Notas/Mensajes | Abre la app en la transferencia; sin app → abre la web |
 | 13 | Descargas | Recibir; descargar 1 y todos; contraseña | Progreso; reanuda tras cortar red; Quick Look, Compartir, Exportar a Archivos, Guardar en Fotos |
 | 14 | Push | Con clave APNs real: completar/descargar/vencer | Llega, sin nombres ni enlaces en el texto; tocar abre la transferencia |

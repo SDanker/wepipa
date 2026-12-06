@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Se usa la cámara para tomar fotos o videos que desea enviar y para escanear el código QR de configuración.";
+"NSPhotoLibraryAddUsageDescription" = "Se necesita permiso para guardar en Fotos las imágenes y videos que descargue.";
+"NSFaceIDUsageDescription" = "Se usa Face ID para proteger el acceso a sus transferencias en este dispositivo.";
+"CFBundleDisplayName" = "We Pipa";

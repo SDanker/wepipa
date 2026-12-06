@@ -1,6 +1,6 @@
 # Compilar la app iOS
 
-> **Estado honesto:** este proyecto se escribió en un servidor Linux sin macOS ni Xcode. **Nunca se compiló ni se ejecutó en un dispositivo o simulador.** Lo que sí se verificó está en [«Qué se verificó»](#qué-se-verificó). La primera compilación en Xcode puede mostrar errores o advertencias que no pudieron detectarse aquí; es esperable corregirlos en esa primera sesión.
+> **Verificación local (4 de diciembre de 2026):** proyecto generado con XcodeGen 2.44.1 y compilación **Production para iOS arm64 correcta** con Xcode 27.2, sin firma (`CODE_SIGNING_ALLOWED=NO`). Se corrigió un error de compilación en ShareExtension. El 5 de diciembre se verificaron también el archivado firmado y la exportación de distribución para `one.pipa.we`, equipo `ANHWVXY62D`, servidor `https://we.pipa.one`. Tras restaurar la ficha de App Store Connect, We Pipa 1.0.0 (2) se subió correctamente y Apple inició su procesamiento; ver [TestFlight](ios-testflight.md). No hay un destino de simulador instalado disponible para ejecutar las pruebas en esta máquina.
 
 ## Requisitos
 - macOS con **Xcode 26 o posterior**. Desde el 28 de abril de 2026 App Store Connect solo acepta apps compiladas con Xcode 26 y el SDK de iOS 26 ([Apple: Upcoming Requirements](https://developer.apple.com/news/upcoming-requirements/)). El objetivo de despliegue sigue en **iOS 17.0** (configurable en `Config/Base.xcconfig`, `IPHONEOS_DEPLOYMENT_TARGET`).
@@ -12,27 +12,27 @@
 cd ios
 cp Config/Local.xcconfig.example Config/Local.xcconfig   # ver abajo; está en .gitignore
 xcodegen generate
-open TransferApp.xcodeproj
+open WePipa.xcodeproj
 ```
 `project.yml` es la fuente de verdad (el `.xcodeproj` no se versiona). Cree `Config/Local.xcconfig` con **sus** valores:
 ```
 DEVELOPMENT_TEAM = ABCDE12345            # Team ID (developer.apple.com → Membership)
 BUNDLE_ID_BASE = com.suempresa.transfer
 ASSOCIATED_DOMAIN = transfer.suempresa.com
-DEFAULT_SERVER_URL = https://transfer.suempresa.com
+DEFAULT_SERVER_URL = https:/$()/transfer.suempresa.com
 ```
 ## 2. Entornos
 | Esquema | Configuración | Bundle ID | APNs | Uso |
 |---|---|---|---|---|
-| `TransferApp-Development` | Development | `<base>.dev` | sandbox | Simulador y dispositivo desde Xcode; permite `http://` en red local |
-| `TransferApp-Staging` | Staging | `<base>.staging` | producción | TestFlight interno / pruebas con testers |
-| `TransferApp-Production` | Production | `<base>` | producción | App Store |
+| `WePipa-Development` | Development | `<base>.dev` | sandbox | Simulador y dispositivo desde Xcode; permite `http://` en red local |
+| `WePipa-Staging` | Staging | `<base>.staging` | producción | TestFlight interno / pruebas con testers |
+| `WePipa-Production` | Production | `<base>` | producción | App Store |
 
 Cada entorno tiene su propio App Group (`group.<bundle>`) y llavero, por lo que pueden convivir instalados. Versión pública: `MARKETING_VERSION`; build: `CURRENT_PROJECT_VERSION` (**debe aumentar en cada subida**).
 
 ## 3. Capacidades (Signing & Capabilities)
 XcodeGen ya declara los entitlements; con firma automática, Xcode crea los identificadores. Verifique en cada target:
-- **TransferApp:** Push Notifications, Background Modes (*Remote notifications*), App Groups, Keychain Sharing, Associated Domains (`applinks:<dominio>`).
+- **WePipa:** Push Notifications, Background Modes (*Remote notifications*), App Groups, Keychain Sharing, Associated Domains (`applinks:<dominio>`).
 - **ShareExtension** y **Widgets:** App Groups y Keychain Sharing con los mismos identificadores.
 - Live Activities no requiere capacidad; está activado con `NSSupportsLiveActivities` en el Info.plist.
 
@@ -51,8 +51,8 @@ curl -sI https://transfer.suempresa.com/.well-known/apple-app-site-association
 Los Universal Links solo funcionan para el dominio de `ASSOCIATED_DOMAIN` (se fija al compilar). Para otros servidores, la página web ofrece el botón **«Abrir en la app»** (esquema `transferapp://`), y el panel de administración muestra el **QR de configuración** de la instancia.
 
 ## 5. Ejecutar y probar
-- Simulador: elija `TransferApp-Development` y un iPhone/iPad. Push y Share Extension desde Fotos requieren dispositivo real para su prueba completa.
-- Pruebas unitarias y de UI: `xcodebuild test -scheme TransferApp-Development -destination 'platform=iOS Simulator,name=iPhone 16'` (y otro destino iPad).
+- Simulador: elija `WePipa-Development` y un iPhone/iPad. Push y Share Extension desde Fotos requieren dispositivo real para su prueba completa.
+- Pruebas unitarias y de UI: `xcodebuild test -scheme WePipa-Development -destination 'platform=iOS Simulator,name=iPhone 16'` (y otro destino iPad).
 - Plan de pruebas manuales (las que exige la especificación y que **no** pueden automatizarse del todo) en `docs/ios-test-plan.md`.
 
 ## Qué se verificó
@@ -63,9 +63,13 @@ Los Universal Links solo funcionan para el dominio de `ASSOCIATED_DOMAIN` (se fi
 | **23 pruebas XCTest ejecutadas en Linux** sobre esa lógica (decodificación, errores, rotación de refresh token, una sola renovación concurrente, reanudación, deep links, formatos) | 23/23 |
 | Claves de localización es/en: todas las usadas existen y ambos idiomas coinciden (`scripts/check_localization.py`) | OK (264) |
 | Plists, entitlements, privacy manifests y `project.yml` bien formados | OK |
-| Compilación con SwiftUI/UIKit/ActivityKit/WidgetKit, enlazado, firma | **NO verificado** |
+| Compilación Production con SwiftUI/UIKit/ActivityKit/WidgetKit y enlazado (app y extensiones) | **OK**, iOS arm64 con Xcode 27.2, sin firma |
+| Firma, archivo y exportación de distribución | **OK**, versión 1.0.0 (2), nombre **We Pipa**, `one.pipa.we`, 5 de diciembre de 2026 |
+| Subida a TestFlight | **OK**, build 1.0.0 (2) enviado; Apple confirmó inicio del procesamiento |
 | Ejecución en simulador/dispositivo (carga en segundo plano, Share Extension, Widgets, Live Activities, APNs, Face ID, Universal Links) | **NO verificado** |
-| Pruebas `AppLogicTests` (iOS) y XCUITest | Escritas, **no ejecutadas** |
+| Targets de pruebas unitarias y UI | **Compilación Development correcta** con `build-for-testing`; no ejecutadas por falta de simulador/dispositivo |
+
+Los esquemas Staging y Production ejecutan sus pruebas con Development para habilitar `@testable import`; sus acciones Archive conservan Staging y Production respectivamente. Queda una advertencia de concurrencia en `Pickers.swift` al enumerar archivos desde un contexto async (Swift 5); no impide la compilación actual.
 
 ## Diseño: puntos que conviene conocer
 - **Cargas en segundo plano:** `URLSession` background con `uploadTask(fromFile:)`; cada fragmento (8 MB en datos móviles, 32 MB en Wi-Fi, siempre ≤ lo que declare el servidor) es una tarea. Como el servidor exige offsets secuenciales, el siguiente fragmento se programa al terminar el anterior (iOS relanza la app en segundo plano para entregar el evento). **No** se usa BGTaskScheduler.

@@ -1,7 +1,7 @@
 #include "Base.xcconfig"
 
 APP_BUNDLE_ID = $(BUNDLE_ID_BASE).dev
-APP_DISPLAY_NAME = Transfer Dev
+APP_DISPLAY_NAME = We Pipa Dev
 // Compilaciones lanzadas desde Xcode usan el APNs de pruebas (sandbox)
 APS_ENVIRONMENT = development
 APNS_ENV = sandbox
