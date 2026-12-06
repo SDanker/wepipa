@@ -118,24 +118,36 @@ class UserPatch(BaseModel):
     password: str | None = Field(default=None, min_length=10, max_length=256)
 
 
+class InvitationCreate(BaseModel):
+    quota_bytes: int | None = Field(default=None, ge=0)  # cuota de la cuenta que se cree; None = sin cuota
+
+
 @router.get("/users")
 async def list_users(admin: User = Depends(require_admin), session: AsyncSession = Depends(get_session)):
     rows = (await session.execute(select(User).order_by(User.created_at))).scalars().all()
-    return [user_out(u) | {"is_active": u.is_active} for u in rows]
+    # Mismo cálculo que la comprobación de cuota al crear transferencias.
+    used = dict((await session.execute(
+        select(Transfer.owner_id, func.sum(Transfer.total_bytes))
+        .where(Transfer.owner_id.is_not(None), Transfer.physical_deleted_at.is_(None))
+        .group_by(Transfer.owner_id))).all())
+    return [user_out(u) | {"is_active": u.is_active, "used_bytes": int(used.get(u.id) or 0)} for u in rows]
 
 
 @router.post("/invitations", status_code=201)
-async def create_invitation(response: Response, admin: User = Depends(require_admin),
-                            session: AsyncSession = Depends(get_session)):
+async def create_invitation(response: Response, body: InvitationCreate | None = None,
+                            admin: User = Depends(require_admin), session: AsyncSession = Depends(get_session)):
+    quota = body.quota_bytes if body else None
     now = utcnow()
     await session.execute(delete(UserInvitation).where(UserInvitation.expires_at <= now))
     token = new_token(32)
-    invitation = UserInvitation(id=uuid.uuid4(), token_hash=sha256_hex(token), expires_at=now + dt.timedelta(days=2))
+    invitation = UserInvitation(id=uuid.uuid4(), token_hash=sha256_hex(token), expires_at=now + dt.timedelta(days=2),
+                                quota_bytes=quota)
     session.add(invitation)
-    await runtime.audit(session, str(admin.id), "invitation.created", str(invitation.id))
+    await runtime.audit(session, str(admin.id), "invitation.created", str(invitation.id), {"quota_bytes": quota})
     await session.commit()
     response.headers["Cache-Control"] = "no-store"
-    return {"url": f"{settings.public_base_url.rstrip('/')}/register?invite={token}", "expires_at": invitation.expires_at}
+    return {"url": f"{settings.public_base_url.rstrip('/')}/register?invite={token}", "expires_at": invitation.expires_at,
+            "quota_bytes": quota}
 
 
 @router.post("/users", status_code=201)

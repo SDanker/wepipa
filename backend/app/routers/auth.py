@@ -81,10 +81,12 @@ async def _issue(session: AsyncSession, user: User, device: str | None, platform
     }
 
 
-async def _register_account(session: AsyncSession, body: RegisterIn) -> tuple[User, dict]:
+async def _register_account(session: AsyncSession, body: RegisterIn,
+                            quota_bytes: int | None = None) -> tuple[User, dict]:
     user = await session.scalar(
         insert(User).values(
             email=body.email.lower(), display_name=body.display_name, password_hash=await hash_password(body.password),
+            quota_bytes=quota_bytes,
         ).on_conflict_do_nothing(index_elements=[User.email]).returning(User)
     )
     if user is None:
@@ -108,15 +110,15 @@ async def register(body: RegisterIn, request: Request, response: Response, sessi
 async def accept_invitation(body: AcceptInvitationIn, request: Request, response: Response,
                             session: AsyncSession = Depends(get_session)):
     await rate_limit(f"invite-register:{client_ip(request)}", 10, 3600)
-    invitation_id = await session.scalar(
+    invitation = (await session.execute(
         delete(UserInvitation).where(
             UserInvitation.token_hash == sha256_hex(body.token), UserInvitation.expires_at > utcnow(),
-        ).returning(UserInvitation.id)
-    )
-    if invitation_id is None:
+        ).returning(UserInvitation.id, UserInvitation.quota_bytes)
+    )).first()
+    if invitation is None:
         raise AppError(400, "invalid_invitation", "La invitación no es válida, ya se utilizó o venció")
-    user, out = await _register_account(session, body)
-    await runtime.audit(session, str(user.id), "invitation.accepted", str(invitation_id))
+    user, out = await _register_account(session, body, quota_bytes=invitation.quota_bytes)
+    await runtime.audit(session, str(user.id), "invitation.accepted", str(invitation.id))
     await session.commit()
     return _finish(response, out, body.platform)
 

@@ -9,6 +9,15 @@ import { bytes, dateTime, duration, expLabel } from "@/lib/format";
 import { errorKey, reportReasons, transferStatusKey, type Key } from "@/lib/i18n";
 
 const GB = 1024 ** 3;
+
+/** Convierte el texto en GB a bytes: "" = sin cuota (null), undefined = valor inválido. */
+function quotaBytes(text: string): number | null | undefined {
+  const v = text.trim();
+  if (!v) return null;
+  const n = Number(v.replace(",", "."));
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * GB) : undefined;
+}
+const quotaGB = (b: number | null | undefined) => (b == null ? "" : String(Math.round((b / GB) * 100) / 100));
 const LEVEL: Record<string, string> = { ok: "bg-green-500", warning: "bg-yellow-500", high: "bg-orange-500", critical: "bg-red-500", full: "bg-red-700" };
 
 function Dashboard() {
@@ -47,17 +56,20 @@ function Dashboard() {
 
 function Invitations() {
   const { t, lang, config } = useApp();
-  const [invitation, setInvitation] = useState<{ url: string; expires_at: string }>();
+  const [invitation, setInvitation] = useState<{ url: string; expires_at: string; quota_bytes: number | null }>();
+  const [quota, setQuota] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<Key>();
 
   async function create() {
+    const quota_bytes = quotaBytes(quota);
+    if (quota_bytes === undefined) { setError("invalidQuota"); return; }
     setBusy(true);
     setCopied(false);
     setError(undefined);
     try {
-      setInvitation(await api("/admin/invitations", { method: "POST" }));
+      setInvitation(await api("/admin/invitations", { method: "POST", body: { quota_bytes } }));
     } catch (e) {
       setError(errorKey(e));
     } finally {
@@ -79,7 +91,15 @@ function Invitations() {
     <section className={`${card} space-y-3`} aria-labelledby="invitations-heading">
       <h2 id="invitations-heading" className="font-semibold">{t("invitations")}</h2>
       <p className="text-sm text-slate-500">{t("invitationHelp")}</p>
-      <button type="button" className={btn} disabled={busy} onClick={create}>{t("createInvitation")}</button>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="space-y-1">
+          <label className="block text-sm" htmlFor="invitation-quota">{t("invitationQuota")}</label>
+          <input id="invitation-quota" className={`${input} w-48`} type="number" min={0} step="any" inputMode="decimal"
+            placeholder={t("unlimited")} aria-describedby="invitation-quota-help" value={quota} onChange={(e) => setQuota(e.target.value)} />
+        </div>
+        <button type="button" className={btn} disabled={busy} onClick={create}>{t("createInvitation")}</button>
+      </div>
+      <p id="invitation-quota-help" className="text-xs text-slate-500">{t("quotaEmptyHelp")}</p>
       {invitation && <div className="space-y-2">
         <label className="block text-sm" htmlFor="invitation-url">{t("invitationLink")}</label>
         <div className="flex flex-wrap items-center gap-2">
@@ -88,10 +108,48 @@ function Invitations() {
           {copied && <span role="status" className="text-sm">{t("copied")}</span>}
         </div>
         <p className="text-sm text-slate-500">{t("expiresAt")} {dateTime(invitation.expires_at, config?.timezone ?? "UTC", lang)}</p>
+        <p className="text-sm text-slate-500">{t("accountQuota")}: {invitation.quota_bytes == null ? t("unlimited") : bytes(invitation.quota_bytes)}</p>
       </div>}
       {error && <p role="alert" className="text-sm text-red-600">{t(error)}</p>}
     </section>
   );
+}
+
+function QuotaCell({ user, onSaved, onError }: { user: any; onSaved: () => void; onError: (k: Key | undefined) => void }) {
+  const { t } = useApp();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const limit: number | null = user.quota_bytes ?? null;
+  const used: number = user.used_bytes ?? 0;
+
+  async function save() {
+    const quota_bytes = quotaBytes(value);
+    if (quota_bytes === undefined) { onError("invalidQuota"); return; }
+    setBusy(true); onError(undefined);
+    try {
+      await api(`/admin/users/${user.id}`, { method: "PATCH", body: { quota_bytes } });
+      setEditing(false); onSaved();
+    } catch (x) { onError(errorKey(x)); } finally { setBusy(false); }
+  }
+
+  if (editing) return (
+    <form className="flex items-center gap-1 py-1" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <input className={`${input} w-24`} type="number" min={0} step="any" inputMode="decimal" autoFocus aria-label={`${t("quota")} ${user.email}`}
+        placeholder={t("unlimited")} title={t("quotaEmptyHelp")} value={value} onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Escape") setEditing(false); }} />
+      <button className={btn2} disabled={busy}>{t("save")}</button>
+      <button type="button" className={btn2} onClick={() => setEditing(false)}>{t("cancel")}</button>
+    </form>);
+  return (
+    <div className="flex flex-wrap items-center gap-2 py-1">
+      <span className={limit != null && used > limit ? "text-red-600" : undefined}>
+        {limit == null ? t("unlimited") : bytes(limit)}
+        <span className="text-xs text-slate-500"> · {t("used")} {bytes(used)}</span>
+      </span>
+      <button type="button" className="text-xs underline text-slate-500 hover:text-current" aria-label={`${t("editQuota")} ${user.email}`}
+        onClick={() => { setValue(quotaGB(limit)); setEditing(true); }}>{t("editQuota")}</button>
+    </div>);
 }
 
 function Users() {
@@ -99,14 +157,14 @@ function Users() {
   const load = useCallback(async () => setList(await api("/admin/users")), []); useEffect(() => { load(); }, [load]);
   return (<div className="space-y-4">
     <Invitations />
-    <form className={`${card} grid gap-2 sm:grid-cols-5`} onSubmit={async (e) => { e.preventDefault(); setErr(undefined); try { await api("/admin/users", { method: "POST", body: { email: f.email, password: f.password, role: f.role, quota_bytes: f.quota ? Math.round(Number(f.quota) * GB) : null } }); setF({ email: "", password: "", role: "user", quota: "" }); load(); } catch (x) { setErr(errorKey(x)); } }}>
+    <form className={`${card} grid gap-2 sm:grid-cols-5`} onSubmit={async (e) => { e.preventDefault(); setErr(undefined); try { await api("/admin/users", { method: "POST", body: { email: f.email, password: f.password, role: f.role, quota_bytes: quotaBytes(f.quota) ?? null } }); setF({ email: "", password: "", role: "user", quota: "" }); load(); } catch (x) { setErr(errorKey(x)); } }}>
       <input className={input} type="email" required placeholder={t("email")} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
       <input className={input} type="password" required minLength={10} placeholder={t("password")} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
       <select className={input} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="user">{t("userRole")}</option><option value="admin">{t("adminRole")}</option></select>
-      <input className={input} type="number" min={0} placeholder={t("quota")} value={f.quota} onChange={(e) => setF({ ...f, quota: e.target.value })} /><button className={btn}>{t("newUser")}</button>
+      <input className={input} type="number" min={0} step="any" placeholder={t("quota")} value={f.quota} onChange={(e) => setF({ ...f, quota: e.target.value })} /><button className={btn}>{t("newUser")}</button>
       {err && <p role="alert" className="text-sm text-red-600 sm:col-span-5">{t(err)}</p>}</form>
     <div className={`${card} overflow-x-auto`}><table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th>{t("email")}</th><th>{t("role")}</th><th>{t("quota")}</th><th>{t("active2")}</th><th /></tr></thead><tbody>
-      {list.map((u) => <tr key={u.id} className="border-t border-slate-200 dark:border-slate-800"><td className="py-2">{u.email}</td><td>{t(u.role === "admin" ? "adminRole" : "userRole")}</td><td>{u.quota_bytes ? bytes(u.quota_bytes) : "∞"}</td><td>{u.is_active ? "✓" : "✗"}</td>
+      {list.map((u) => <tr key={u.id} className="border-t border-slate-200 dark:border-slate-800"><td className="py-2">{u.email}</td><td>{t(u.role === "admin" ? "adminRole" : "userRole")}</td><td><QuotaCell user={u} onSaved={load} onError={setErr} /></td><td>{u.is_active ? "✓" : "✗"}</td>
         <td><button className={btn2} onClick={async () => { try { await api(`/admin/users/${u.id}`, { method: "PATCH", body: { is_active: !u.is_active } }); load(); } catch (x) { setErr(errorKey(x)); } }}>{u.is_active ? t("disable") : t("enable")}</button></td></tr>)}</tbody></table></div></div>);
 }
 

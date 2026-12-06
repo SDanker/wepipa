@@ -159,6 +159,7 @@ class UserInvitation(Base):
     id: Mapped[uuid.UUID] = mapped_column(sa.Uuid, primary_key=True, default=uuid.uuid4)
     token_hash: Mapped[str] = mapped_column(sa.String(64), unique=True)
     expires_at: Mapped[dt.datetime] = mapped_column(TS)
+    quota_bytes: Mapped[int | None] = mapped_column(sa.BigInteger)  # cuota que recibirá la cuenta; None = sin cuota
 
 
 class EmailOutbox(Base):

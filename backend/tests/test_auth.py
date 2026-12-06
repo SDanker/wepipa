@@ -46,6 +46,35 @@ async def test_expired_registration_invitation(client, admin):
     assert response.json()["error"]["code"] == "invalid_invitation"
 
 
+async def test_invitation_sets_quota_and_admin_can_change_it(client, admin):
+    invalid = await client.post("/api/v1/admin/invitations", headers=admin, json={"quota_bytes": -1})
+    assert invalid.status_code == 422
+    invitation = await client.post("/api/v1/admin/invitations", headers=admin, json={"quota_bytes": 5000})
+    assert invitation.status_code == 201 and invitation.json()["quota_bytes"] == 5000
+    token = parse_qs(urlsplit(invitation.json()["url"]).query)["invite"][0]
+    accepted = await client.post("/api/v1/auth/accept-invitation", json={
+        "token": token, "email": "quota@example.com", "password": "invited-password-123", "quota_bytes": 1,
+    })
+    assert accepted.status_code == 201
+    created = accepted.json()["user"]
+    assert created["quota_bytes"] == 5000          # la cuota la fija la invitación, no quien se registra
+    invited = {"Authorization": f"Bearer {accepted.json()['access_token']}"}
+    over = await client.post("/api/v1/transfers", headers=invited, json={"files": [{"name": "a.bin", "size": 6000}]})
+    assert over.status_code == 413 and over.json()["error"]["code"] == "user_quota_exceeded"
+
+    changed = await client.patch(f"/api/v1/admin/users/{created['id']}", headers=admin, json={"quota_bytes": 10000})
+    assert changed.status_code == 200 and changed.json()["quota_bytes"] == 10000
+    await make_transfer(client, invited, [("a.bin", b"x" * 6000)])
+    listed = next(u for u in (await client.get("/api/v1/admin/users", headers=admin)).json() if u["id"] == created["id"])
+    assert listed["quota_bytes"] == 10000 and listed["used_bytes"] == 6000
+
+    unlimited = await client.patch(f"/api/v1/admin/users/{created['id']}", headers=admin, json={"quota_bytes": None})
+    assert unlimited.status_code == 200 and unlimited.json()["quota_bytes"] is None
+
+    plain = await client.post("/api/v1/admin/invitations", headers=admin)
+    assert plain.status_code == 201 and plain.json()["quota_bytes"] is None
+
+
 async def test_register_closed_then_open(client, admin):
     body = {"email": "n@example.com", "password": "long-enough-pass"}
     assert (await client.post("/api/v1/auth/register", json=body)).status_code == 403
