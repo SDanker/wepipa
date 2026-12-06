@@ -4,15 +4,15 @@
 //   ASSOCIATED_DOMAIN = transfer.suempresa.com
 //   DEFAULT_SERVER_URL = https:/$()/transfer.suempresa.com
 
-BUNDLE_ID_BASE = com.example.transfer
-DEVELOPMENT_TEAM =
-ASSOCIATED_DOMAIN = transfer.example.com
-DEFAULT_SERVER_URL =
+BUNDLE_ID_BASE = one.pipa.we
+DEVELOPMENT_TEAM = ANHWVXY62D
+ASSOCIATED_DOMAIN = we.pipa.one
+DEFAULT_SERVER_URL = https:/$()/we.pipa.one
 APP_URL_SCHEME = transferapp
 
 // Versionado: MARKETING_VERSION = versión pública; CURRENT_PROJECT_VERSION = build (debe crecer en cada subida a App Store Connect)
-MARKETING_VERSION = 1.0.0
-CURRENT_PROJECT_VERSION = 2
+MARKETING_VERSION = 1.0.1
+CURRENT_PROJECT_VERSION = 4
 
 IPHONEOS_DEPLOYMENT_TARGET = 17.0
 SWIFT_VERSION = 5.0

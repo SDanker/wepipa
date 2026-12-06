@@ -1,0 +1,75 @@
+{
+  "status": "draft_not_saved_to_app_store_connect",
+  "app": {
+    "name": "We Pipa",
+    "bundleId": "one.pipa.we",
+    "version": "1.0.1",
+    "build": "4",
+    "suggestedPrimaryCategory": "PRODUCTIVITY"
+  },
+  "distribution": {
+    "price": "FREE",
+    "status": "user_confirmed_not_saved_to_app_store_connect",
+    "purpose": "Upload files and share download links that expire; expired files are automatically removed by server cleanup.",
+    "ageRating": {
+      "status": "required_questionnaire_pending",
+      "developerRequestedMinimumAge": null,
+      "note": "No additional minimum age requested by the developer. Apple assigns the store rating from the mandatory questionnaire; assess file sharing and user-generated content accurately."
+    }
+  },
+  "localizations": {
+    "es-ES": {
+      "name": "We Pipa",
+      "subtitle": "Comparte archivos por enlace",
+      "promotionalText": "Envía archivos, fotos y videos desde tu iPhone o iPad. Comparte un enlace y controla la caducidad, la contraseña y el límite de descargas.",
+      "description": "We Pipa te permite enviar y recibir archivos desde tu iPhone o iPad a través de un servidor compatible.\n\nSelecciona documentos, carpetas, fotos o videos, crea una transferencia y comparte su enlace. Elige la caducidad disponible en tu servidor y añade una contraseña o un límite de descargas cuando lo necesites. Al caducar, el enlace deja de permitir descargas y el servicio de limpieza elimina automáticamente los archivos del servidor.\n\n• Envía archivos desde Archivos, Fotos o el menú Compartir de otras apps.\n• Consulta tus transferencias y el progreso de los envíos.\n• Abre enlaces de transferencia y descarga los archivos que necesitas.\n• Accede a tus transferencias y al envío rápido con widgets.\n• Consulta el progreso con Actividades en vivo en dispositivos compatibles.\n• Configura las preferencias de red y notificaciones.\n• Protege el acceso a la app con Face ID o Touch ID en dispositivos compatibles.\n• Gestiona las sesiones y elimina tu cuenta desde Perfil.\n\nLa app está disponible en español e inglés.\n\nNecesitas conexión a Internet, acceso a un servidor compatible y una cuenta habilitada por su administrador. El servidor de esta versión es https://we.pipa.one. Los límites de almacenamiento, tamaños de archivo y plazos de caducidad dependen de la configuración del servidor.",
+      "keywords": "archivos,enviar,compartir,transferencias,fotos,videos,documentos,enlaces,descargas",
+      "whatsNew": "We Pipa para iPhone y iPad: envía archivos, comparte enlaces y gestiona tus transferencias desde el servicio we.pipa.one.",
+      "supportUrl": "https://we.pipa.one/support",
+      "privacyPolicyUrl": "https://we.pipa.one/privacy"
+    },
+    "en-US": {
+      "name": "We Pipa",
+      "subtitle": "Share files with a link",
+      "promotionalText": "Send files, photos and videos from your iPhone or iPad. Share a link and choose an expiration date, password and download limit.",
+      "description": "We Pipa lets you send and receive files on your iPhone or iPad through a compatible server.\n\nSelect documents, folders, photos or videos, create a transfer and share its link. Choose an expiration period supported by your server and add a password or download limit when needed. When the transfer expires, the link no longer allows downloads and the cleanup service automatically removes the files from the server.\n\n• Send files from Files, Photos or the share sheet in other apps.\n• View your transfers and upload progress.\n• Open transfer links and download the files you need.\n• Access transfers and quick sending with widgets.\n• Follow progress with Live Activities on supported devices.\n• Configure network and notification preferences.\n• Protect access with Face ID or Touch ID on supported devices.\n• Manage sessions and delete your account from Profile.\n\nAvailable in Spanish and English.\n\nAn Internet connection, access to a compatible server and an account enabled by its administrator are required. This version uses https://we.pipa.one. Storage quotas, file size limits and expiration periods depend on the server configuration.",
+      "keywords": "files,send,share,transfer,photos,videos,documents,links,downloads",
+      "whatsNew": "We Pipa for iPhone and iPad: send files, share links and manage transfers using the we.pipa.one service.",
+      "supportUrl": "https://we.pipa.one/support",
+      "privacyPolicyUrl": "https://we.pipa.one/privacy"
+    }
+  },
+  "review": {
+    "signInRequired": true,
+    "serverUrl": "https://we.pipa.one",
+    "demoCredentialsStatus": "required_not_in_repository",
+    "notes": "Use a dedicated demonstration account without two-factor authentication. Open the app and sign in to https://we.pipa.one. In Send, select a small file, create the transfer and share its link. Open the link to test downloading. In Files or Photos, use Share > We Pipa, then open We Pipa to complete sending. Add a widget from the Home Screen to view transfers. To test Live Activities, enable them in Profile and start a transfer on a supported device. Delete the account from Profile > Delete my account; provide a replaceable account for this destructive test."
+  },
+  "missingFields": {
+    "copyrightOwner": "Sebastian Danker",
+    "reviewContact": {
+      "email": "seba.danker@icloud.com",
+      "firstName": "Sebastian",
+      "lastName": "Danker",
+      "phoneNumber": "+56985493273"
+    },
+    "screenshots": []
+  },
+  "pendingVerification": [
+    "App Store Connect access is unavailable in this session; no fields have been saved remotely.",
+    "Review contact confirmed: Sebastian Danker, seba.danker@icloud.com, +56985493273. Copyright owner confirmed: Sebastian Danker. Contact and copyright details are saved locally only; apply them in App Store Connect.",
+    "Provide a dedicated demo account without 2FA through a secure channel.",
+    "Capture actual app screenshots for required iPhone and iPad sizes.",
+    "Set the app price to FREE as confirmed by the user. Complete the mandatory Apple age-rating questionnaire and confirm privacy disclosures, content rights and availability against the production service.",
+    "Confirm build 4 has finished processing and associate it with App Store version 1.0.1.",
+    "whatsNew is only applicable if App Store Connect treats this as an update rather than the first public release.",
+    "Verified 2026-12-06: /support and /privacy return HTTP 200 with a browser User-Agent. The deployed support page does not yet contain seba.danker@icloud.com; deploy the local support change.",
+    "Verified 2026-12-06: apple-app-site-association returns HTTP 200 application/json but appIDs is empty. Configure APPLE_TEAM_ID=ANHWVXY62D and IOS_BUNDLE_IDS=one.pipa.we on the server, recreate the backend and verify ANHWVXY62D.one.pipa.we appears.",
+    "Verified 2026-12-06: /health/live returns ok and /api/v1/config reports guest_uploads=false and registration=false.",
+    "Current Xcode folder workspace has no schemes or run destinations; a new build and device tests could not be run. Open ios/WePipa.xcodeproj to validate the current source.",
+    "Review App Privacy disclosures against the deployed policy, including optional account names and retained security activity/IP data; the manifest alone does not complete App Store Connect privacy answers."
+  ],
+  "reference": "https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/",
+  "supportUrl": "https://we.pipa.one/support",
+  "privacyPolicyUrl": "https://we.pipa.one/privacy"
+}

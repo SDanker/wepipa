@@ -7,6 +7,11 @@ export default function SupportPage() {
     <article lang="es" className="surface space-y-5">
       <h1 className="page-title">Soporte de We Pipa</h1>
       <section>
+        <h2 className="text-xl font-semibold">Contacto</h2>
+        <p>Para soporte, consultas de privacidad o denuncias, escribe a <a className="underline" href="mailto:seba.danker@icloud.com">seba.danker@icloud.com</a>.
+          No envíes contraseñas ni archivos sensibles.</p>
+      </section>
+      <section>
         <h2 className="text-xl font-semibold">¿Necesitas ayuda con la app?</h2>
         <p>Escribe a <a className="underline" href="mailto:seba.danker@icloud.com">seba.danker@icloud.com</a> para recibir ayuda por correo.</p>
         <p>Describe qué intentabas hacer, qué mensaje apareció y qué versión de la app o del navegador usas.

@@ -10,11 +10,11 @@
 ## 1. Generar el proyecto
 ```bash
 cd ios
-cp Config/Local.xcconfig.example Config/Local.xcconfig   # ver abajo; está en .gitignore
+# Opcional: cp Config/Local.xcconfig.example Config/Local.xcconfig
 xcodegen generate
 open WePipa.xcodeproj
 ```
-`project.yml` es la fuente de verdad (el `.xcodeproj` no se versiona). Cree `Config/Local.xcconfig` con **sus** valores:
+`project.yml` es la fuente de verdad (el `.xcodeproj` no se versiona). Los valores de publicación de We Pipa ya están en `Config/Base.xcconfig`: equipo `ANHWVXY62D`, Bundle ID `one.pipa.we`, dominio `we.pipa.one` y servidor `https://we.pipa.one`. No contienen claves privadas. `Config/Local.xcconfig` es opcional y permite reemplazarlos para otra instancia sin modificar Git:
 ```
 DEVELOPMENT_TEAM = ABCDE12345            # Team ID (developer.apple.com → Membership)
 BUNDLE_ID_BASE = com.suempresa.transfer

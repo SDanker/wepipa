@@ -1,6 +1,7 @@
-// Copie a Local.xcconfig (ignorado por Git) y complete con sus valores
-DEVELOPMENT_TEAM = ABCDE12345
-BUNDLE_ID_BASE = com.suempresa.transfer
-ASSOCIATED_DOMAIN = transfer.suempresa.com
+// Opcional: copie a Local.xcconfig (ignorado por Git) para reemplazar los valores del repo.
+// Configuración de publicación de We Pipa; no contiene certificados ni claves privadas.
+DEVELOPMENT_TEAM = ANHWVXY62D
+BUNDLE_ID_BASE = one.pipa.we
+ASSOCIATED_DOMAIN = we.pipa.one
 // $() evita que // se interprete como un comentario de xcconfig.
-DEFAULT_SERVER_URL = https:/$()/transfer.suempresa.com
+DEFAULT_SERVER_URL = https:/$()/we.pipa.one

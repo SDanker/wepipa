@@ -25,6 +25,14 @@ APNS_BUNDLE_ID=one.pipa.we
 ```
 APNs también necesita `APNS_KEY_ID` y `APNS_KEY_PATH` con una clave de Apple montada en el servidor; no guardar esa clave en Git. Reinicie/recree el servicio backend después de actualizar el entorno. El 5 de diciembre de 2026 la API pública respondió HTTP 200, pero `/.well-known/apple-app-site-association` devolvió `appIDs: []`: la asociación del servidor está pendiente. Después del despliegue, ese documento debe incluir `ANHWVXY62D.one.pipa.we`.
 
+## Versión 1.0.1 para App Store (6 de diciembre de 2026)
+
+Se configuró `MARKETING_VERSION = 1.0.1` y `CURRENT_PROJECT_VERSION = 4`. El archivado Production firmado terminó correctamente y se verificó la versión 1.0.1 (4) en la app, ShareExtension y Widgets, con servidor HTTPS y APNs de producción.
+
+La subida a App Store Connect terminó correctamente el 6 de diciembre de 2026 a las 13:57 (America/Santiago). Xcode confirmó `Upload succeeded` y `Uploaded package is processing`. Archivo local: `ios/build/WePipa-1.0.1-4.xcarchive`; opciones de subida: `ios/build/UploadOptions-4.plist`. No volver a subir el build 4; para cambios posteriores use un número superior.
+
+Falta comprobar el procesamiento de Apple, crear o seleccionar la versión de App Store **1.0.1**, asociar el build **4**, completar la ficha (capturas, privacidad, soporte y cuenta de demostración) y enviar a revisión. Esta subida no envía automáticamente la app a revisión ni la publica.
+
 ## 1. Registrar la app en App Store Connect
 1. [App Store Connect](https://appstoreconnect.apple.com) → *Apps* → **+** → *Nueva app*. Plataforma iOS, nombre, idioma principal, **Bundle ID** = el de su entorno (`<base>` para producción, `<base>.staging` si quiere una app Beta independiente) y SKU.
 2. Complete *Información de la app* → *Privacidad* (ver `docs/ios-app-store.md`).
@@ -36,13 +44,13 @@ APNs también necesita `APNS_KEY_ID` y `APNS_KEY_PATH` con una clave de Apple mo
 4. Flujo reproducible desde la raíz del repositorio, con XcodeGen instalado y la cuenta de Apple Developer añadida en Xcode:
 ```bash
 python3 ios/scripts/testflight.py --check
-python3 ios/scripts/testflight.py --build-number 2
+python3 ios/scripts/testflight.py --build-number 5
 # Archiva y sube directamente; use un número superior al último enviado:
-python3 ios/scripts/testflight.py --build-number 3 --upload
+python3 ios/scripts/testflight.py --build-number 5 --upload
 ```
 El script genera el proyecto, valida la configuración Production, archiva con firma automática y genera `ios/build/ExportOptions.plist`. Sin `--upload` exporta un IPA local; con esa opción lo sube a App Store Connect. No distribuye a grupos de testers automáticamente. Puede indicar la ruta de XcodeGen mediante la variable `XCODEGEN`.
 
-Complete `ios/Config/Local.xcconfig` con el Team ID real, Bundle ID registrado y dominio del servidor. Escriba la URL como `https:/$()/su-dominio`: un `https://` literal se corta por las reglas de comentarios de xcconfig. El script rechaza identificadores de ejemplo, equipo vacío, URL sin HTTPS y APNs de desarrollo. El número de build se aplica a la app y ambas extensiones. La cuenta necesita acceso a certificados y perfiles, y la app debe existir en App Store Connect antes de subirla.
+El repo ya incluye el Team ID, Bundle ID y dominio de We Pipa en `ios/Config/Base.xcconfig`, con versión 1.0.1 y build 4. Para otra instancia, reemplace esos valores mediante `ios/Config/Local.xcconfig`. Escriba la URL como `https:/$()/su-dominio`: un `https://` literal se corta por las reglas de comentarios de xcconfig. El script rechaza identificadores de ejemplo, equipo vacío, URL sin HTTPS y APNs de desarrollo. El número de build se aplica a la app y ambas extensiones. La cuenta necesita acceso a certificados y perfiles, y la app debe existir en App Store Connect antes de subirla.
 
 ## 3. Probar con TestFlight
 - El build aparece en *TestFlight* tras el procesamiento (minutos). Complete *Cumplimiento de exportación*: la app solo usa cifrado estándar del sistema (HTTPS), `ITSAppUsesNonExemptEncryption = NO` ya está en el Info.plist.
