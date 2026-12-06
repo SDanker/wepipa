@@ -1,6 +1,7 @@
 """Página/API pública de descarga: sin cuenta ni app. Descargas siempre como adjunto."""
 import asyncio
 import datetime as dt
+import logging
 import re
 import uuid
 from urllib.parse import quote
@@ -12,7 +13,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from stream_zip import ZIP_64, async_stream_zip
 
-from .. import metrics, storage
+from .. import crypto, metrics, storage
 from ..config import get_settings
 from ..db import get_session
 from ..deps import aware, client_ip, rate_limit
@@ -23,6 +24,7 @@ from ..services import events, mail, runtime
 from .transfers import transfer_out
 
 settings = get_settings()
+log = logging.getLogger("download")
 router = APIRouter(prefix="/api/v1/d", tags=["public-download"])
 RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
 CHUNK = 256 * 1024
@@ -50,7 +52,7 @@ async def _get_public(session: AsyncSession, token: str) -> Transfer:
 
 
 def _check_unlocked(t: Transfer, dt_token: str | None) -> None:
-    if t.password_hash and not download_token_valid(dt_token, t.id):
+    if t.password_hash and not download_token_valid(dt_token, t.id, t.password_hash):
         raise AppError(401, "password_required", "Esta transferencia requiere contraseña")
 
 
@@ -85,7 +87,7 @@ async def info(token: str, session: AsyncSession = Depends(get_session),
     if t.max_downloads is not None and t.download_count >= t.max_downloads:
         raise _limit_reached()
     rt = await runtime.load(session)
-    locked = bool(t.password_hash) and not download_token_valid(dl, t.id)
+    locked = bool(t.password_hash) and not download_token_valid(dl, t.id, t.password_hash)
     exp = aware(t.expires_at)
     base = {
         "title": t.title, "message": t.message if not locked else None,
@@ -116,7 +118,7 @@ async def unlock(token: str, body: UnlockIn, request: Request, session: AsyncSes
         return {"download_token": None, "expires_in": 0}
     if not await verify_password(t.password_hash, body.password):
         raise AppError(403, "invalid_password", "Contraseña incorrecta")
-    tok, ttl = create_download_token(t.id)
+    tok, ttl = create_download_token(t.id, t.password_hash)
     return {"download_token": tok, "expires_in": ttl}
 
 
@@ -145,18 +147,35 @@ def _parse_range(header: str, size: int) -> tuple[int, int] | None:
     return start, min(end, size - 1)
 
 
-async def _iter_file(fh, start: int, length: int):
+def _cipher(f: TransferFile) -> crypto.FileCipher | None:
+    return crypto.FileCipher(f.enc_key, f.id) if f.enc_key else None
+
+
+async def _read_chunks(fh, cipher: crypto.FileCipher | None, size: int, start: int = 0, length: int | None = None):
+    """Contenido original de [start, start+length). Con cifrado, cada lectura verifica sus segmentos."""
+    pos, end = start, start + (size - start if length is None else length)
+    if cipher is None:
+        fh.seek(start)
+    while pos < end:
+        if cipher is None:
+            data = await asyncio.to_thread(fh.read, min(CHUNK, end - pos))
+        else:  # alinear a segmentos para no descifrar dos veces el mismo
+            data = await asyncio.to_thread(cipher.read, fh, pos, min(CHUNK - pos % crypto.SEG, end - pos), size)
+        if not data:
+            break
+        pos += len(data)
+        metrics.DOWNLOAD_BYTES.inc(len(data))
+        yield data
+
+
+async def _iter_file(fh, cipher: crypto.FileCipher | None, size: int, start: int, length: int):
     metrics.ACTIVE_DOWNLOADS.inc()
     try:
-        fh.seek(start)
-        left = length
-        while left > 0:
-            data = await asyncio.to_thread(fh.read, min(CHUNK, left))
-            if not data:
-                break
-            left -= len(data)
-            metrics.DOWNLOAD_BYTES.inc(len(data))
+        async for data in _read_chunks(fh, cipher, size, start, length):
             yield data
+    except crypto.DecryptionError:
+        log.error("integrity check failed while streaming file (start=%s)", start)
+        raise
     finally:
         fh.close()
         metrics.ACTIVE_DOWNLOADS.dec()
@@ -173,6 +192,7 @@ async def download_file(token: str, file_id: uuid.UUID, request: Request, dl: st
         raise AppError(404, "not_found", "Archivo no encontrado")
     try:
         storage.check_available()
+        cipher = _cipher(f)
         fh = storage.open_for_download(t.id, f.id)
     except (storage.StorageUnavailable, FileNotFoundError, OSError):
         raise AppError(503, "file_unavailable", "El archivo no está disponible temporalmente") from None
@@ -187,16 +207,17 @@ async def download_file(token: str, file_id: uuid.UUID, request: Request, dl: st
             raise
     headers = {**SAFE_HEADERS, "Content-Disposition": _disposition(f.name), "Accept-Ranges": "bytes",
                "Content-Type": "application/octet-stream"}
-    if settings.x_accel_enabled:
+    if settings.x_accel_enabled and cipher is None:  # nginx solo puede servir archivos heredados sin cifrar
         fh.close()
         h = {**headers, "X-Accel-Redirect": f"/_files/{t.id}/{f.id}.bin"}
         return Response(status_code=200, headers=h)
     if rng:
         start, end = rng
         headers.update({"Content-Range": f"bytes {start}-{end}/{f.size}", "Content-Length": str(end - start + 1)})
-        return StreamingResponse(_iter_file(fh, start, end - start + 1), status_code=206, headers=headers)
+        return StreamingResponse(_iter_file(fh, cipher, f.size, start, end - start + 1), status_code=206,
+                                 headers=headers)
     headers["Content-Length"] = str(f.size)
-    return StreamingResponse(_iter_file(fh, 0, f.size), headers=headers)
+    return StreamingResponse(_iter_file(fh, cipher, f.size, 0, f.size), headers=headers)
 
 
 @router.get("/{token}/zip")
@@ -206,10 +227,15 @@ async def download_zip(token: str, dl: str | None = None, x_download_token: str 
     _check_unlocked(t, dl or x_download_token)
     files = (await session.execute(select(TransferFile).where(TransferFile.transfer_id == t.id)
                                    .order_by(TransferFile.position))).scalars().all()
+    handles = []
     try:
         storage.check_available()
-        handles = [(f, storage.open_for_download(t.id, f.id)) for f in files]
+        ciphers = [_cipher(f) for f in files]
+        for f in files:
+            handles.append((f, storage.open_for_download(t.id, f.id)))
     except (storage.StorageUnavailable, FileNotFoundError, OSError):
+        for _, h in handles:
+            h.close()
         raise AppError(503, "file_unavailable", "Los archivos no están disponibles temporalmente") from None
     try:
         await _count_download(session, t, "zip")
@@ -219,20 +245,16 @@ async def download_zip(token: str, dl: str | None = None, x_download_token: str 
         raise
     modified = aware(t.completed_at) or utcnow()
 
-    async def member_chunks(fh):
+    async def member_chunks(f, fh, cipher):
         try:
-            while True:
-                data = await asyncio.to_thread(fh.read, CHUNK)
-                if not data:
-                    break
-                metrics.DOWNLOAD_BYTES.inc(len(data))
+            async for data in _read_chunks(fh, cipher, f.size):
                 yield data
         finally:
             fh.close()
 
     async def members():
-        for f, fh in handles:
-            yield f.relative_path, modified, 0o600, ZIP_64, member_chunks(fh)
+        for (f, fh), cipher in zip(handles, ciphers):
+            yield f.relative_path, modified, 0o600, ZIP_64, member_chunks(f, fh, cipher)
 
     async def body():
         metrics.ACTIVE_DOWNLOADS.inc()

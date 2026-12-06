@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://transfer:transfer@postgres:5432/transfer"
     redis_url: str = "redis://redis:6379/0"
     secret_key: str = Field(min_length=32)
+    # Clave raíz del cifrado en reposo (archivos y secretos de la BD). Si falta se deriva de SECRET_KEY.
+    # Respáldela aparte de la base de datos: sin ella los archivos y secretos TOTP cifrados no se recuperan.
+    data_encryption_key: str | None = Field(default=None, min_length=32)
+    encrypt_files: bool = True
 
     # Almacenamiento
     storage_container_path: str = "/data/transfers"

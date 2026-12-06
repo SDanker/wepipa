@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from .. import crypto
 from ..config import get_settings
 from ..errors import AppError
 
@@ -46,7 +47,7 @@ async def deliver(client: httpx.AsyncClient, wh, event, delivery_id: int) -> tup
         r = await client.post(wh.url, content=body, timeout=10, follow_redirects=False, headers={
             "Content-Type": "application/json", "User-Agent": "Transfer-Webhook/1",
             "X-Transfer-Event": event.type, "X-Transfer-Delivery": str(delivery_id),
-            "X-Transfer-Signature": f"t={ts},v1={sign(wh.secret, ts, body)}"})
+            "X-Transfer-Signature": f"t={ts},v1={sign(crypto.unseal(wh.secret, "webhook"), ts, body)}"})
     except httpx.HTTPError as exc:
         return "retry", type(exc).__name__
     if 200 <= r.status_code < 300:

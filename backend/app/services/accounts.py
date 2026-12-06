@@ -4,6 +4,7 @@ import pyotp
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import crypto
 from ..config import get_settings
 from ..models import User, UserToken, utcnow
 from ..security import new_token, sha256_hex
@@ -44,7 +45,7 @@ def totp_ok(user: User, code: str) -> bool:
     """Valida el código TOTP y evita reutilizar el mismo intervalo (replay)."""
     if not user.totp_secret:
         return False
-    totp = pyotp.TOTP(user.totp_secret)
+    totp = pyotp.TOTP(crypto.unseal(user.totp_secret, "totp"))
     code = code.strip().replace(" ", "")
     now = dt.datetime.now(dt.timezone.utc)
     for w in (0, -1, 1):
@@ -55,6 +56,21 @@ def totp_ok(user: User, code: str) -> bool:
     return False
 
 
+def _recovery_hash(code: str) -> str:
+    return crypto.keyed_hash(code.strip(), "recovery-code")
+
+
 def new_recovery_codes() -> tuple[list[str], list[str]]:
     codes = [new_token(6) for _ in range(8)]
-    return codes, [sha256_hex(c) for c in codes]
+    return codes, [_recovery_hash(c) for c in codes]
+
+
+def recovery_code_ok(user: User, code: str, consume: bool = True) -> bool:
+    """Acepta el HMAC actual y el SHA-256 sin clave de los códigos emitidos antes del cambio."""
+    stored = user.recovery_hashes or []
+    for h in (_recovery_hash(code), sha256_hex(code.strip())):
+        if h in stored:
+            if consume:
+                user.recovery_hashes = [x for x in stored if x != h]
+            return True
+    return False

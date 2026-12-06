@@ -25,6 +25,9 @@ async def purge_transfer(session: AsyncSession, t: Transfer) -> bool:
     El llamador debe tener la fila bloqueada (FOR UPDATE) y hacer commit."""
     if t.physical_deleted_at is not None:
         return True
+    # Borrado criptográfico: sin la clave, lo que quede en el disco (o en sectores no sobrescritos) es ilegible,
+    # aunque la eliminación física falle ahora y se reintente después.
+    await session.execute(update(TransferFile).where(TransferFile.transfer_id == t.id).values(enc_key=None))
     try:
         storage.check_available()  # un disco desmontado NO debe contarse como "eliminado"
         freed = await asyncio.to_thread(storage.purge_dir, t.id)

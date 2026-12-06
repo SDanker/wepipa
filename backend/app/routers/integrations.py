@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import crypto
 from ..config import get_settings
 from ..db import get_session
 from ..deps import KEY_SCOPES, client_ip, get_redis, rate_limit, require_admin, require_user
@@ -141,10 +142,10 @@ class WebhookIn(BaseModel):
     active: bool = True
 
 
-def _wh_out(w: Webhook, secret: bool = False) -> dict:
+def _wh_out(w: Webhook, secret: str | None = None) -> dict:
     o = {"id": str(w.id), "name": w.name, "url": w.url, "events": w.events, "active": w.active, "created_at": w.created_at}
     if secret:
-        o["secret"] = w.secret
+        o["secret"] = secret
     return o
 
 
@@ -157,11 +158,13 @@ def _check_events(events: list[str]):
 async def create_webhook(body: WebhookIn, admin: User = Depends(require_admin), session: AsyncSession = Depends(get_session)):
     webhooks.check_url(body.url)
     _check_events(body.events)
-    w = Webhook(name=body.name, url=body.url, events=body.events, active=body.active, secret=new_token(32))
+    secret = new_token(32)
+    w = Webhook(name=body.name, url=body.url, events=body.events, active=body.active,
+                secret=crypto.seal(secret, "webhook"))
     session.add(w)
     await runtime.audit(session, str(admin.id), "webhook.created", body.name)
     await session.commit()
-    return _wh_out(w, secret=True)  # el secreto se muestra una sola vez
+    return _wh_out(w, secret=secret)  # el secreto se muestra una sola vez
 
 
 @router.get("/admin/webhooks")

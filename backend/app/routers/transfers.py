@@ -11,7 +11,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import metrics, storage
+from .. import crypto, metrics, storage
 from ..config import DAY, get_settings
 from ..db import get_session
 from ..deps import aware, client_ip, current_user_optional, get_redis, rate_limit
@@ -247,7 +247,9 @@ async def create_transfer(
     await session.flush()
     files = []
     for i, (f, p) in enumerate(zip(body.files, paths)):
+        fid = uuid.uuid4()
         tf = TransferFile(
+            id=fid, enc_key=crypto.new_file_key(fid) if settings.encrypt_files and f.size > 0 else None,
             transfer_id=t.id, position=i, name=p.rsplit("/", 1)[-1], relative_path=p, mime=f.mime, size=f.size,
             sha256_expected=f.sha256.lower() if f.sha256 else None,
             status="complete" if f.size == 0 else "pending",
@@ -330,8 +332,13 @@ async def upload_chunk(
             await session.commit()
             raise AppError(409, "offset_mismatch", "Datos locales inconsistentes; reanude desde el offset indicado",
                            {"expected_offset": actual}, {"Upload-Offset": str(actual)})
+        cipher = crypto.FileCipher(f.enc_key, f.id) if f.enc_key else None
+
+        def write(data: bytes, at: int) -> None:  # el texto plano nunca llega al disco
+            handle.write(cipher.stream_xor(data, at) if cipher else data)
+
         limit = min(f.size - upload_offset, settings.chunk_max_bytes)
-        written, buf = 0, bytearray()
+        written, flushed, buf = 0, 0, bytearray()
         async for chunk in request.stream():
             written += len(chunk)
             if written > limit:
@@ -340,10 +347,11 @@ async def upload_chunk(
                                {"max_chunk_bytes": settings.chunk_max_bytes, "remaining": f.size - upload_offset})
             buf += chunk
             if len(buf) >= 1024 * 1024:
-                await asyncio.to_thread(handle.write, bytes(buf))
+                await asyncio.to_thread(write, bytes(buf), upload_offset + flushed)
+                flushed += len(buf)
                 buf.clear()
         if buf:
-            await asyncio.to_thread(handle.write, bytes(buf))
+            await asyncio.to_thread(write, bytes(buf), upload_offset + flushed)
         await asyncio.to_thread(_close_part, handle)
         handle = None
         if written == 0:
@@ -379,6 +387,34 @@ def _reset_part(path: Path) -> None:
         path.unlink()
 
 
+async def _seal_encrypted(t: Transfer, f: TransferFile) -> bool:
+    """Convierte el .part cifrado en flujo en el .bin con segmentos autenticados y verifica el SHA-256.
+    Si el .part ya se selló en un intento anterior, verifica el .bin. False = el archivo debe volver a cargarse."""
+    part, final = storage.file_path(t.id, f.id, True), storage.file_path(t.id, f.id)
+    cipher = crypto.FileCipher(f.enc_key, f.id)
+    digest = None
+    try:
+        if part.is_file() and not part.is_symlink():
+            tmp = final.with_name(f"{f.id}.{uuid.uuid4().hex}.tmp")
+            digest = await asyncio.to_thread(cipher.seal_part, part, tmp, f.size)
+            if f.sha256_expected and digest != f.sha256_expected:
+                await asyncio.to_thread(_reset_part, tmp)
+            else:
+                os.replace(tmp, final)
+                await asyncio.to_thread(_reset_part, part)
+        elif final.is_file() and not final.is_symlink():
+            digest = await asyncio.to_thread(cipher.sha256, final, f.size)
+    except crypto.DecryptionError:
+        digest = None
+    if digest is None or (f.sha256_expected and digest != f.sha256_expected):
+        await asyncio.to_thread(_reset_part, part)
+        await asyncio.to_thread(_reset_part, final)
+        f.received_bytes, f.status = 0, "pending"
+        return False
+    f.sha256 = digest
+    return True
+
+
 @router.post("/transfers/{tid}/complete")
 async def complete_transfer(
     tid: uuid.UUID, session: AsyncSession = Depends(get_session),
@@ -401,6 +437,10 @@ async def complete_transfer(
     for f in files:
         if f.size == 0:
             f.sha256 = hashlib.sha256(b"").hexdigest()
+            continue
+        if f.enc_key:
+            if not await _seal_encrypted(t, f):
+                bad.append(str(f.id))
             continue
         part, final = storage.file_path(t.id, f.id, True), storage.file_path(t.id, f.id)
         src = part if part.is_file() else final
@@ -425,9 +465,10 @@ async def complete_transfer(
             if f.size == 0:
                 continue
             src = storage.file_path(t.id, f.id, True)
-            src = src if src.is_file() else storage.file_path(t.id, f.id)
+            src = src if src.is_file() and not f.enc_key else storage.file_path(t.id, f.id)
             try:
-                clean, name = await clamav.scan_file(src)
+                clean, name = await clamav.scan_file(
+                    src, crypto.FileCipher(f.enc_key, f.id) if f.enc_key else None, f.size)
             except OSError as exc:
                 raise AppError(503, "antivirus_unavailable", "No se pudo analizar el archivo; intente más tarde") from exc
             if not clean:
@@ -451,7 +492,7 @@ async def complete_transfer(
         if f.size == 0:
             final.parent.mkdir(parents=True, exist_ok=True)
             final.touch()
-        elif part.is_file():
+        elif not f.enc_key and part.is_file():  # los cifrados ya se sellaron en su .bin
             os.replace(part, final)
     now = utcnow()
     t.status, t.completed_at, t.last_activity_at = "active", now, now
@@ -464,7 +505,9 @@ async def complete_transfer(
     if t.owner_id:
         events.emit(session, "transfer.created", user_id=t.owner_id, transfer=t, nfiles=len(files))
     if t.recipient_email:
-        rcpt = (await session.execute(select(User).where(User.email == t.recipient_email.lower(), User.is_active.is_(True)))).scalar_one_or_none()
+        rcpt = (await session.execute(select(User).where(
+            User.email == t.recipient_email.lower(), User.is_active.is_(True), User.email_verified.is_(True))
+        )).scalar_one_or_none()
         if rcpt:  # destinatario con cuenta: la transferencia queda vinculada y recibe aviso
             events.emit(session, "transfer.received", user_id=rcpt.id, transfer=t, nfiles=len(files))
         who = t.sender_name or t.sender_email or "Alguien"
@@ -485,6 +528,8 @@ async def list_transfers(
         raise AppError(401, "unauthorized", "Autenticación requerida", headers={"WWW-Authenticate": "Bearer"})
     limit = max(1, min(limit, 200))
     if role == "received":  # transferencias recibidas vinculadas a la cuenta (por correo del destinatario)
+        if not user.email_verified:  # si no, cualquiera podría registrarse con el correo ajeno y ver sus enlaces
+            raise AppError(403, "email_not_verified", "Verifique su correo electrónico para ver lo recibido")
         q = select(Transfer).where(func.lower(Transfer.recipient_email) == user.email.lower(),
                                    Transfer.status.in_(("active", "expired")))
     else:

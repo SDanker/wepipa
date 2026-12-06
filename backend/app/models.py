@@ -27,7 +27,7 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(sa.Boolean, default=True)
     email_verified: Mapped[bool] = mapped_column(sa.Boolean, default=False)
     quota_bytes: Mapped[int | None] = mapped_column(sa.BigInteger)  # None = sin cuota individual
-    totp_secret: Mapped[str | None] = mapped_column(sa.String(64))
+    totp_secret: Mapped[str | None] = mapped_column(sa.String(255))  # cifrado (crypto.seal)
     totp_enabled: Mapped[bool] = mapped_column(sa.Boolean, default=False, server_default=sa.false())
     totp_last_step: Mapped[int | None] = mapped_column(sa.BigInteger)
     recovery_hashes: Mapped[list | None] = mapped_column(JSONB)
@@ -99,6 +99,8 @@ class TransferFile(Base):
     received_bytes: Mapped[int] = mapped_column(sa.BigInteger, default=0)
     sha256_expected: Mapped[str | None] = mapped_column(sa.String(64))
     sha256: Mapped[str | None] = mapped_column(sa.String(64))
+    # DEK del archivo envuelta con la KEK (crypto.new_file_key). NULL = archivo heredado sin cifrar o clave destruida.
+    enc_key: Mapped[str | None] = mapped_column(sa.String(120))
     status: Mapped[str] = mapped_column(sa.String(20), default="pending")  # pending | complete | missing
 
     transfer: Mapped[Transfer] = relationship(back_populates="files")
@@ -219,7 +221,7 @@ class Webhook(Base):
     id: Mapped[uuid.UUID] = mapped_column(sa.Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(sa.String(100))
     url: Mapped[str] = mapped_column(sa.String(1000))
-    secret: Mapped[str] = mapped_column(sa.String(100))
+    secret: Mapped[str] = mapped_column(sa.String(255))  # cifrado (crypto.seal)
     events: Mapped[list] = mapped_column(JSONB, default=list)  # ["*"] o tipos concretos
     active: Mapped[bool] = mapped_column(sa.Boolean, default=True)
     created_at: Mapped[dt.datetime] = mapped_column(TS, default=utcnow)

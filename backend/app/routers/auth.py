@@ -12,6 +12,7 @@ from ..db import get_session
 from ..deps import client_ip, rate_limit, require_user
 from ..errors import AppError
 from ..models import AuthSession, Device, Transfer, User, UserInvitation, utcnow
+from .. import crypto
 from ..security import (create_access_token, hash_password, new_token, sha256_hex, tokens_equal,
                         verify_password)
 import pyotp
@@ -135,9 +136,7 @@ async def login(body: Credentials, request: Request, response: Response, session
         code = body.totp_code.strip()
         used_recovery = False
         if not accounts.totp_ok(user, code):
-            h = sha256_hex(code)
-            if user.recovery_hashes and h in user.recovery_hashes:
-                user.recovery_hashes = [x for x in user.recovery_hashes if x != h]
+            if accounts.recovery_code_ok(user, code):
                 used_recovery = True
             else:
                 await session.commit()  # conserva totp_last_step
@@ -244,6 +243,7 @@ class DeleteAccountIn(BaseModel):
 async def delete_account(body: DeleteAccountIn, user: User = Depends(require_user),
                          session: AsyncSession = Depends(get_session)):
     """Eliminación de cuenta (requisito de la App Store). Elimina transferencias, sesiones y el usuario."""
+    await rate_limit(f"delete-account:{user.id}", 10, 900)
     if not await verify_password(user.password_hash, body.password):
         raise AppError(403, "invalid_credentials", "Contraseña incorrecta")
     if user.role == "admin":
@@ -361,10 +361,11 @@ class DisableIn(CodeIn):
 async def twofa_setup(user: User = Depends(require_user), session: AsyncSession = Depends(get_session)):
     if user.totp_enabled:
         raise AppError(409, "mfa_already_enabled", "El segundo factor ya está activo")
-    user.totp_secret = pyotp.random_base32()
+    secret = pyotp.random_base32()
+    user.totp_secret = crypto.seal(secret, "totp")  # cifrado en la base de datos y en sus respaldos
     await session.commit()
-    uri = pyotp.TOTP(user.totp_secret).provisioning_uri(name=user.email, issuer_name=settings.app_name)
-    return {"secret": user.totp_secret, "otpauth_uri": uri}
+    uri = pyotp.TOTP(secret).provisioning_uri(name=user.email, issuer_name=settings.app_name)
+    return {"secret": secret, "otpauth_uri": uri}
 
 
 @router.post("/auth/2fa/enable")
@@ -388,7 +389,7 @@ async def twofa_disable(body: DisableIn, user: User = Depends(require_user),
         return
     if not await verify_password(user.password_hash, body.password):
         raise AppError(403, "invalid_credentials", "Contraseña incorrecta")
-    if not (accounts.totp_ok(user, body.code) or sha256_hex(body.code.strip()) in (user.recovery_hashes or [])):
+    if not (accounts.totp_ok(user, body.code) or accounts.recovery_code_ok(user, body.code, consume=False)):
         await session.commit()
         raise AppError(422, "invalid_mfa_code", "Código incorrecto")
     user.totp_enabled, user.totp_secret, user.recovery_hashes, user.totp_last_step = False, None, None, None

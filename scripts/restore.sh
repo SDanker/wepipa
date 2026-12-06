@@ -2,8 +2,16 @@
 # Importa y valida el respaldo antes de sustituir la base activa.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-file="${1:?Uso: restore.sh <archivo.sql.gz>}"
+file="${1:?Uso: restore.sh <archivo.sql.gz | archivo.sql.gz.gpg>}"
 [[ -f "$file" && -r "$file" ]] || { echo "No se puede leer el respaldo: $file" >&2; exit 1; }
+# Respaldos cifrados con BACKUP_GPG_RECIPIENT: se descifran a un temporal privado (requiere la clave privada).
+if [[ "$file" == *.gpg ]]; then
+    plain=$(mktemp -- "${TMPDIR:-/tmp}/transfer-restore-XXXXXXXX.sql.gz")
+    chmod 600 -- "$plain"
+    trap 'rm -f -- "$plain"' EXIT
+    gpg --batch --quiet --decrypt --output - -- "$file" > "$plain"
+    file=$plain
+fi
 read -r -p "Esto reemplaza la base actual. Escriba RESTAURAR para continuar: " answer
 [[ "$answer" == RESTAURAR ]] || { echo "Cancelado"; exit 1; }
 
@@ -21,6 +29,7 @@ services=()
 restart=0
 cleanup() {
     status=$?
+    [[ -n "${plain:-}" ]] && rm -f -- "$plain"
     "${psql[@]}" -d postgres -c "DROP DATABASE IF EXISTS $staging" || status=1
     if ((restart)); then docker compose start "${services[@]}" || status=1; fi
     exit "$status"
