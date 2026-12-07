@@ -12,7 +12,7 @@ APP_URL_SCHEME = transferapp
 
 // Versionado: MARKETING_VERSION = versión pública; CURRENT_PROJECT_VERSION = build (debe crecer en cada subida a App Store Connect)
 MARKETING_VERSION = 1.0.1
-CURRENT_PROJECT_VERSION = 4
+CURRENT_PROJECT_VERSION = 5
 
 IPHONEOS_DEPLOYMENT_TARGET = 17.0
 SWIFT_VERSION = 5.0

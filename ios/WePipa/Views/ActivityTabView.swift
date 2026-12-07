@@ -24,6 +24,7 @@ struct ActivityTabView: View {
                     .foregroundStyle(.primary)
                 }
             }
+            .readableWidth()
             .navigationTitle("tab.activity")
             .refreshable { await vm.load(model: model) }
             .task { await vm.load(model: model) }

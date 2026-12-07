@@ -4,7 +4,7 @@
     "name": "We Pipa",
     "bundleId": "one.pipa.we",
     "version": "1.0.1",
-    "build": "4",
+    "build": "5",
     "suggestedPrimaryCategory": "PRODUCTIVITY"
   },
   "distribution": {
@@ -45,6 +45,40 @@
     "demoCredentialsStatus": "required_not_in_repository",
     "notes": "Use a dedicated demonstration account without two-factor authentication. Open the app and sign in to https://we.pipa.one. In Send, select a small file, create the transfer and share its link. Open the link to test downloading. In Files or Photos, use Share > We Pipa, then open We Pipa to complete sending. Add a widget from the Home Screen to view transfers. To test Live Activities, enable them in Profile and start a transfer on a supported device. Delete the account from Profile > Delete my account; provide a replaceable account for this destructive test."
   },
+  "appInformation": {
+    "primaryCategory": "PRODUCTIVITY",
+    "secondaryCategory": "UTILITIES",
+    "copyright": "2026 Sebastian Danker",
+    "contentRights": "Does not contain, show or access third-party content; files are provided by the signed-in user.",
+    "exportCompliance": "Standard HTTPS only; ITSAppUsesNonExemptEncryption=false in Info.plist, so no annual self-classification report is required.",
+    "signInWithApple": "Not required: no third-party or social login is offered.",
+    "accountDeletion": "In app: Profile > Delete my account (POST /me/delete).",
+    "availability": "All countries or regions unless the developer restricts them.",
+    "ipadSupport": "TARGETED_DEVICE_FAMILY = 1,2, so 13-inch iPad screenshots are required."
+  },
+  "ageRatingSuggestedAnswers": {
+    "status": "suggestion_to_confirm_in_app_store_connect",
+    "allContentDescriptors": "NONE (violence, sexual content, profanity, horror, drugs, gambling, contests, medical information)",
+    "unrestrictedWebAccess": false,
+    "messagingAndChat": false,
+    "advertising": false,
+    "userGeneratedContent": "Decide in App Store Connect. Files are shared privately by link, with no public feed or browsing; guest uploads and open registration are disabled in production (verified 2026-12-07). Answer YES if public uploads or registration are later enabled.",
+    "parentalControlsOrAgeAssurance": false
+  },
+  "appPrivacy": {
+    "status": "suggestion_matches_PrivacyInfo.xcprivacy",
+    "tracking": false,
+    "dataUsedToTrackYou": [],
+    "dataLinkedToYou_AppFunctionality": [
+      "Contact Info > Name (optional account name and transfer sender name)",
+      "Contact Info > Email Address",
+      "Identifiers > User ID",
+      "Identifiers > Device ID (APNs push token)",
+      "User Content > Photos or Videos",
+      "User Content > Other User Content (files, transfer title and message)"
+    ],
+    "toReview": "The optional recipient email is third-party data; Apple's 'Contacts' type covers address books, so it is usually declared under Other User Content. IP addresses are only used in short-lived Redis rate-limit keys and are not stored in the database."
+  },
   "missingFields": {
     "copyrightOwner": "Sebastian Danker",
     "reviewContact": {
@@ -53,19 +87,31 @@
       "lastName": "Danker",
       "phoneNumber": "+56985493273"
     },
-    "screenshots": []
+    "screenshots": {
+      "status": "captured_2026-12-07_not_uploaded",
+      "folder": "ios/app-store/1.0.1/screenshots/{es-ES,en-US}/{iphone-6.9,ipad-13}/",
+      "iphone-6.9": "1320x2868, iPhone 18 Pro Max simulator, 7 per language",
+      "ipad-13": "2064x2752, iPad Pro 13-inch (M5) simulator, 7 per language",
+      "order": ["01-home", "04-transfer-detail", "03-transfers", "05-receive", "02-send", "07-activity", "06-profile"],
+      "knownCosmeticIssues": [
+        "Home greeting shows the demo account name 'Apple App Review'.",
+        "English shots show Spanish demo transfer titles and message.",
+        "English iPad shots show the Spanish status bar date 'Lunes 7 de diciembre'."
+      ]
+    }
   },
   "pendingVerification": [
     "App Store Connect access is unavailable in this session; no fields have been saved remotely.",
     "Review contact confirmed: Sebastian Danker, seba.danker@icloud.com, +56985493273. Copyright owner confirmed: Sebastian Danker. Contact and copyright details are saved locally only; apply them in App Store Connect.",
     "Provide a dedicated demo account without 2FA through a secure channel.",
-    "Capture actual app screenshots for required iPhone and iPad sizes.",
+    "Screenshots captured 2026-12-07 (see missingFields.screenshots); upload them in App Store Connect.",
     "Set the app price to FREE as confirmed by the user. Complete the mandatory Apple age-rating questionnaire and confirm privacy disclosures, content rights and availability against the production service.",
-    "Confirm build 4 has finished processing and associate it with App Store version 1.0.1.",
+    "Upload build 5, confirm it has finished processing and associate it with App Store version 1.0.1.",
     "whatsNew is only applicable if App Store Connect treats this as an update rather than the first public release.",
-    "Verified 2026-12-06: /support and /privacy return HTTP 200 with a browser User-Agent. The deployed support page does not yet contain seba.danker@icloud.com; deploy the local support change.",
-    "Verified 2026-12-06: apple-app-site-association returns HTTP 200 application/json but appIDs is empty. Configure APPLE_TEAM_ID=ANHWVXY62D and IOS_BUNDLE_IDS=one.pipa.we on the server, recreate the backend and verify ANHWVXY62D.one.pipa.we appears.",
-    "Verified 2026-12-06: /health/live returns ok and /api/v1/config reports guest_uploads=false and registration=false.",
+    "Resolved 2026-12-07: /support and /privacy return HTTP 200 and both show seba.danker@icloud.com.",
+    "Still pending, checked 2026-12-07: apple-app-site-association returns HTTP 200 but appIDs is still empty. Configure APPLE_TEAM_ID=ANHWVXY62D and IOS_BUNDLE_IDS=one.pipa.we on the server, recreate the backend and verify ANHWVXY62D.one.pipa.we appears.",
+    "Verified 2026-12-07: /api/v1/config reports guest_uploads=false and registration=false.",
+    "Added 2026-12-07: NSPrivacyCollectedDataTypeName to the app's PrivacyInfo.xcprivacy. Build 4 does not include it, so archive a new build (CURRENT_PROJECT_VERSION=5) before submitting.",
     "Current Xcode folder workspace has no schemes or run destinations; a new build and device tests could not be run. Open ios/WePipa.xcodeproj to validate the current source.",
     "Review App Privacy disclosures against the deployed policy, including optional account names and retained security activity/IP data; the manifest alone does not complete App Store Connect privacy answers."
   ],

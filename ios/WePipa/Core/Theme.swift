@@ -11,12 +11,15 @@ extension Color {
 
 struct StatusBadge: View {
     let status: String
+    /// `.increased` cuando la fila está seleccionada (fondo de acento): el color de estado no se leería sobre él.
+    @Environment(\.backgroundProminence) private var prominence
     var body: some View {
+        let onAccent = prominence == .increased
         Text(LocalizedStringKey("status." + status))
             .font(.caption.weight(.medium))
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(color.opacity(0.15), in: Capsule())
-            .foregroundStyle(color)
+            .background((onAccent ? Color.white.opacity(0.25) : color.opacity(0.15)), in: Capsule())
+            .foregroundStyle(onAccent ? Color.white : color)
     }
     private var color: Color {
         switch status {
@@ -38,6 +41,24 @@ struct ProgressRow: View {
     }
 }
 
+struct ReadableWidth: ViewModifier {
+    let maxWidth: CGFloat
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        Group {
+            // contentMargins reemplaza los márgenes por defecto de List/Form: solo se aplica cuando sobra ancho,
+            // si no, en iPhone las tarjetas quedarían pegadas a los bordes.
+            if width > maxWidth {
+                content.contentMargins(.horizontal, (width - maxWidth) / 2, for: .scrollContent)
+            } else {
+                content
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
 func tr(_ key: String) -> String { NSLocalizedString(key, comment: "") }
 
 /// Tipo de dato de un campo de texto: en iOS elige el teclado; en macOS no hay teclado en pantalla y no aplica.
@@ -55,6 +76,15 @@ extension View {
         #else
         self
         #endif
+    }
+
+    /// Limita el ancho del contenido desplazable (ScrollView, List, Form) y lo centra en pantallas anchas como el iPad.
+    /// Usa márgenes de contenido, así el fondo y la barra de desplazamiento siguen ocupando todo el ancho.
+    func readableWidth(_ maxWidth: CGFloat = 700) -> some View { modifier(ReadableWidth(maxWidth: maxWidth)) }
+
+    /// Hoja de tamaño página en iPad (iOS 18+): la hoja de formulario por defecto corta la lista de archivos.
+    @ViewBuilder func largeSheetOnPad() -> some View {
+        if #available(iOS 18, macOS 15, *) { presentationSizing(.page) } else { self }
     }
 
     /// Título compacto en la barra de navegación de iOS. En macOS los títulos ya son compactos.

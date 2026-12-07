@@ -38,6 +38,8 @@ struct TransfersView: View {
                 }
             }
             .navigationTitle("tab.transfers")
+            // En iPad la columna mínima del sistema (~320 pt) corta los títulos aunque el detalle tenga espacio de sobra.
+            .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 480)
             .refreshable { await vm.load(model: model) }
             .overlay { if vm.loading && vm.items.isEmpty { ProgressView() } }
             .toolbar {
@@ -62,7 +64,7 @@ struct TransferRow: View {
     let t: TransferDTO
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack { Text(t.title ?? "—").font(.headline).lineLimit(1); Spacer(); StatusBadge(status: t.status) }
+            HStack(alignment: .firstTextBaseline) { Text(t.title ?? "—").font(.headline).lineLimit(2); Spacer(); StatusBadge(status: t.status) }
             HStack(spacing: 8) {
                 Text("\(t.fileCount ?? t.files?.count ?? 0) · \(Fmt.bytes(t.totalBytes))")
                 if t.isActive { Text("·"); Text(Fmt.duration(TimeInterval(t.secondsRemaining))) }
@@ -197,6 +199,7 @@ struct TransferDetailView: View {
             }
             Section { Button("common.delete", role: .destructive) { confirmDelete = true } }
         }
+        .readableWidth()
         .navigationTitle(t.title ?? "—")
         .inlineNavigationTitle()
         .task { if t.files == nil, let api = model.api, let full: TransferDTO = try? await api.send("GET", "/transfers/\(t.id)") { if let i = vm.items.firstIndex(where: { $0.id == t.id }) { vm.items[i] = full } } }

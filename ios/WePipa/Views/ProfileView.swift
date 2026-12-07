@@ -68,6 +68,7 @@ struct ProfileView: View {
                     Button("profile.delete_account", role: .destructive) { confirmDelete = true }
                 } footer: { Text("profile.delete_account.help") }
             }
+            .readableWidth()
             .navigationTitle("tab.profile")
             .sheet(isPresented: $showAddServer) { ServerSetupView(isInitial: false) }
             .confirmationDialog("profile.logout_confirm", isPresented: $confirmLogout, titleVisibility: .visible) {
@@ -108,6 +109,7 @@ struct NotificationSettingsView: View {
             }
             Section { Button("settings.notifications.system") { openSystemNotificationSettings() } }
         }
+        .readableWidth()
         .navigationTitle("settings.notifications")
         .task {
             guard !loaded, let api = model.api else { return }
@@ -144,6 +146,7 @@ struct NetworkSettingsView: View {
                 Stepper(value: $maxConcurrent, in: 1...5) { Text(String(format: tr("settings.concurrent"), maxConcurrent)) }
             }
         }
+        .readableWidth()
         .navigationTitle("settings.network")
         .onChange(of: upCell) { _, _ in model.uploads.applyNetworkPolicy() }
         .onChange(of: lowData) { _, _ in model.uploads.applyNetworkPolicy() }
@@ -170,6 +173,7 @@ struct SessionsView: View {
                 }
             }
         }
+        .readableWidth()
         .navigationTitle("settings.sessions")
         .task { await load() }
     }

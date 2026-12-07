@@ -78,6 +78,7 @@ struct SendView: View {
                     }
                 }
             }
+            .readableWidth()
             .navigationTitle("tab.send")
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.item, .folder], allowsMultipleSelection: true) { result in
                 if case .success(let urls) = result { Task { await vm.add(urls: urls) } }

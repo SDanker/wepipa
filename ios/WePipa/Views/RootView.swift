@@ -16,7 +16,7 @@ struct RootView: View {
             if model.isLocked { LockView() }
         }
         .animation(.default, value: model.phase)
-        .sheet(item: $model.receiveRequest) { req in ReceiveView(request: req) }
+        .sheet(item: $model.receiveRequest) { req in ReceiveView(request: req).largeSheetOnPad() }
         .sheet(isPresented: Binding(get: { model.configureURL != nil }, set: { if !$0 { model.configureURL = nil } })) {
             ServerSetupView(isInitial: false, prefill: model.configureURL?.absoluteString)
         }

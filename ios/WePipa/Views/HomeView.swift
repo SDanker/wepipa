@@ -46,6 +46,7 @@ struct HomeView: View {
                 }
                 .padding()
             }
+            .readableWidth()
             .navigationTitle("We Pipa")
             .refreshable { await model.refreshTransfers() }
         }

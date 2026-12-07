@@ -68,6 +68,7 @@ struct ReceiveView: View {
                     }
                 }
             }
+            .contentMargins(.bottom, 24, for: .scrollContent)   // en la hoja del iPad, el último bloque quedaba pegado al borde
         }
     }
 }

@@ -38,8 +38,12 @@ struct ServerSetupView: View {
                             LabeledContent("server.version", value: c.serverVersion)
                             LabeledContent("server.api", value: "v" + c.apiVersion)
                             LabeledContent("server.connection") {
-                                Label(LocalizedStringKey(vm.secureConnection ? "server.https_valid" : "server.http_insecure"), systemImage: vm.secureConnection ? "lock.fill" : "lock.open.fill")
-                                    .foregroundStyle(vm.secureConnection ? .green : .orange)
+                                // HStack en vez de Label: dentro de una fila de Form, Label adopta el estilo de fila con icono y deja la fila muy alta.
+                                HStack(spacing: 6) {
+                                    Image(systemName: vm.secureConnection ? "lock.fill" : "lock.open.fill").accessibilityHidden(true)
+                                    Text(LocalizedStringKey(vm.secureConnection ? "server.https_valid" : "server.http_insecure"))
+                                }
+                                .foregroundStyle(vm.secureConnection ? .green : .orange)
                             }
                             LabeledContent("server.max_file", value: Fmt.bytes(c.limits.maxFileBytes))
                             LabeledContent("server.features") {
@@ -54,6 +58,7 @@ struct ServerSetupView: View {
                     }
                 }
             }
+            .readableWidth()
             .navigationTitle("server.title")
             .toolbar { if !isInitial { ToolbarItem(placement: .cancellationAction) { Button("common.cancel") { dismiss() } } } }
             #if os(iOS)

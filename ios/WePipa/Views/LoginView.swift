@@ -48,6 +48,7 @@ struct LoginView: View {
                     Button("login.change_server") { showServers = true }
                 }
             }
+            .readableWidth()
             .navigationTitle("login.title")
             .sheet(isPresented: $showServers) { ServerSetupView(isInitial: false) }
         }
