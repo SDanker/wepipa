@@ -33,6 +33,14 @@ La subida a App Store Connect terminó correctamente el 6 de diciembre de 2026 a
 
 Falta comprobar el procesamiento de Apple, crear o seleccionar la versión de App Store **1.0.1**, asociar el build **4**, completar la ficha (capturas, privacidad, soporte y cuenta de demostración) y enviar a revisión. Esta subida no envía automáticamente la app a revisión ni la publica.
 
+## Comprobación del build 5 para App Store (7 de diciembre de 2026)
+
+Se comprobó el archivo local `ios/build/WePipa-1.0.1-5.xcarchive`: la app, ShareExtension y Widgets tienen versión 1.0.1 (5) y contienen `PrivacyInfo.xcprivacy`. La app fue compilada con el SDK `iphoneos27.2`. Hay 7 capturas por idioma y dispositivo (28 en total) en `ios/app-store/1.0.1/screenshots`.
+
+Se intentó subir el archivo existente usando `UploadOptions-5.plist`, sin volver a compilar. La exportación falló con `exportArchive Failed to Use Accounts`: Xcode requiere acceso a App Store Connect para el equipo `ANHWVXY62D` y pide comprobar la cuenta en Accounts. No se confirmó la subida ni el procesamiento del build 5, ni se envió la versión a revisión. Restablecer el acceso en Xcode → Settings → Accounts y comprobar primero si el build 5 ya aparece en App Store Connect antes de repetir la subida.
+
+Pendiente de confirmar en App Store Connect: asociar el build 5 a la versión 1.0.1, guardar ficha y capturas, completar privacidad y precio/disponibilidad, aportar cuenta de demostración sin 2FA y enviar a revisión. `compliance-status.json` contiene una comprobación anterior del cuestionario de edades, pero esta sesión no verificó el estado remoto. Las peticiones de esta sesión a soporte, privacidad, configuración y asociación de dominio devolvieron HTTP 403; no se pudo confirmar su disponibilidad pública ni resolver el pendiente de Universal Links.
+
 ## 1. Registrar la app en App Store Connect
 1. [App Store Connect](https://appstoreconnect.apple.com) → *Apps* → **+** → *Nueva app*. Plataforma iOS, nombre, idioma principal, **Bundle ID** = el de su entorno (`<base>` para producción, `<base>.staging` si quiere una app Beta independiente) y SKU.
 2. Complete *Información de la app* → *Privacidad* (ver `docs/ios-app-store.md`).

@@ -114,7 +114,9 @@ final class DropWidgetController: NSObject, NSWindowDelegate {
         let files = urls.filter(\.isFileURL)
         guard !files.isEmpty, !isImporting else { return false }
         if let reason = blockedReason(AppModel.shared) { errorMessage = tr(reason); return false }
-        Task { await upload(files) }
+        guard let profile = AppModel.shared.activeProfile, let user = AppModel.shared.user else { return false }
+        isImporting = true
+        Task { await upload(files, profile: profile, user: user) }
         return true
     }
 
@@ -130,7 +132,7 @@ final class DropWidgetController: NSObject, NSWindowDelegate {
         accept(open.urls)
     }
 
-    private func upload(_ urls: [URL]) async {
+    private func upload(_ urls: [URL], profile: ServerProfile, user: User) async {
         let model = AppModel.shared
         errorMessage = nil
         isImporting = true
@@ -140,14 +142,17 @@ final class DropWidgetController: NSObject, NSWindowDelegate {
         let staging = SendViewModel()
         await staging.add(urls: urls)
         let error = staging.errorKey.map(tr) ?? staging.validationError(config: model.config)
-        guard error == nil, !staging.files.isEmpty, let profile = model.activeProfile, blockedReason(model) == nil else {
+        // La importación puede tardar: nunca redirigir archivos a otro servidor o usuario.
+        guard error == nil, !staging.files.isEmpty,
+              model.activeProfile?.id == profile.id, model.user?.id == user.id,
+              blockedReason(model) == nil else {
             errorMessage = error ?? tr("send.error.import")
             for f in staging.files { staging.remove(f) }
             return
         }
         var options = SendOptions()
         options.expiresInSeconds = model.config?.expiration.defaultSeconds
-        let job = model.uploads.enqueue(files: staging.files, options: options, profile: profile, senderEmail: model.user?.email)
+        let job = model.uploads.enqueue(files: staging.files, options: options, profile: profile, senderEmail: user.email)
         recentJobIDs.removeAll { $0 == job.id }
         recentJobIDs.insert(job.id, at: 0)
         saveRecent()

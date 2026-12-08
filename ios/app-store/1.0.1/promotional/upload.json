@@ -1,0 +1,22 @@
+{
+  "assetId": "c9400019-7e53-8e9a-8003-b66715a1aff4",
+  "appStoreVersion": "1.0",
+  "placements": [
+    {
+      "locale": "en-US",
+      "placementId": "5b400019-7e53-8e9a-8f25-83edecd928d9",
+      "state": "ACTIVE"
+    },
+    {
+      "locale": "es-ES",
+      "placementId": "bbc00019-7e53-8e9a-8f1e-c3f2e6a18efe",
+      "state": "ACTIVE"
+    }
+  ],
+  "image": "we-pipa-header.png",
+  "dimensions": [
+    3840,
+    1646
+  ],
+  "generation": "Built-in image_gen; resized with sips"
+}

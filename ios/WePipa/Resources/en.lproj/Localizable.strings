@@ -50,6 +50,7 @@
 "detail.status" = "Status";
 "detail.time_left" = "Time left";
 "dl.export" = "Export to Files";
+"dl.export_failed" = "These files could not be exported.";
 "dl.photos_denied" = "No permission to save to Photos.";
 "dl.preview" = "Preview";
 "dl.save_photos" = "Save to Photos";

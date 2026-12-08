@@ -172,7 +172,10 @@ enum FolderExporter {
         panel.canCreateDirectories = true
         panel.prompt = tr("dl.export")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
+        let scoped = folder.startAccessingSecurityScopedResource()
+        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
         let fm = FileManager.default
+        var failures: [String] = []
         for src in urls {
             let base = src.deletingPathExtension().lastPathComponent, ext = src.pathExtension
             var dest = folder.appendingPathComponent(src.lastPathComponent)
@@ -181,7 +184,18 @@ enum FolderExporter {
                 dest = folder.appendingPathComponent(ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)")
                 n += 1
             }
-            try? fm.copyItem(at: src, to: dest)
+            do {
+                try fm.copyItem(at: src, to: dest)
+            } catch {
+                failures.append("\(src.lastPathComponent): \(error.localizedDescription)")
+            }
+        }
+        if !failures.isEmpty {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = tr("dl.export_failed")
+            alert.informativeText = failures.joined(separator: "\n\n")
+            alert.runModal()
         }
     }
 }

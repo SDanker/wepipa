@@ -1,0 +1,62 @@
+{
+  "checkedAt": "2026-12-07",
+  "ageRatingDeclaration": {
+    "advertising": false,
+    "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+    "contests": "NONE",
+    "datingAndRelationships": false,
+    "gambling": false,
+    "gamblingSimulated": "NONE",
+    "gunsOrOtherWeapons": "NONE",
+    "healthOrWellnessTopics": false,
+    "kidsAgeBand": null,
+    "lootBox": false,
+    "medicalOrTreatmentInformation": "NONE",
+    "messagingAndChat": true,
+    "parentalControls": false,
+    "profanityOrCrudeHumor": "NONE",
+    "ageAssurance": false,
+    "sexualContentGraphicAndNudity": "NONE",
+    "sexualContentOrNudity": "NONE",
+    "sharedLocation": false,
+    "socialMedia": false,
+    "socialMediaAgeRestricted": false,
+    "horrorOrFearThemes": "NONE",
+    "matureOrSuggestiveThemes": "NONE",
+    "unrestrictedWebAccess": false,
+    "userGeneratedContent": true,
+    "violenceCartoonOrFantasy": "NONE",
+    "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+    "violenceRealistic": "NONE",
+    "ageRatingOverride": "NONE",
+    "ageRatingOverrideV2": "NONE",
+    "koreaAgeRatingOverride": "NONE",
+    "gracRatingClassificationNumber": null,
+    "developerAgeRatingInfoUrl": null
+  },
+  "calculatedRatings": {
+    "appStoreState": "PREPARE_FOR_SUBMISSION",
+    "state": "PREPARE_FOR_SUBMISSION",
+    "appStoreAgeRating": "FOUR_PLUS",
+    "australiaAgeRating": null,
+    "brazilAgeRating": "L",
+    "brazilAgeRatingV2": "SELF_RATED_L",
+    "franceAgeRating": null,
+    "koreaAgeRating": null
+  },
+  "ageRatingRationale": {
+    "userGeneratedContent": "Users share their files, photos and text through downloadable links.",
+    "messagingAndChat": "Transfers can include a message and be sent to another user or email recipient.",
+    "otherContentDescriptors": "No mature, gambling, medical, dating, social feed or web browsing features are supplied by the app.",
+    "kidsAgeBand": "Not enrolled in the Kids category; no manual age override."
+  },
+  "encryption": {
+    "usesNonExemptEncryption": false,
+    "evidence": "Uploaded builds 2, 3 and 4 already declare false; source Info.plist also false. HTTPS via Apple system networking and SHA256 for file integrity.",
+    "documentUpload": "Not required for the reviewed system encryption usage."
+  },
+  "appStoreServerNotifications": {
+    "applicable": false,
+    "reason": "No StoreKit purchases, subscriptions or external purchase tokens; production and sandbox URLs left empty."
+  }
+}

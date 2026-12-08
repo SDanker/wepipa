@@ -50,6 +50,7 @@
 "detail.status" = "Estado";
 "detail.time_left" = "Tiempo restante";
 "dl.export" = "Exportar a Archivos";
+"dl.export_failed" = "No se pudieron exportar estos archivos.";
 "dl.photos_denied" = "Sin permiso para guardar en Fotos.";
 "dl.preview" = "Vista previa";
 "dl.save_photos" = "Guardar en Fotos";

@@ -38,6 +38,7 @@ final class AppModel {
     @ObservationIgnored private var clients: [UUID: APIClient] = [:]
     @ObservationIgnored private var auths: [UUID: AuthSession] = [:]
     @ObservationIgnored private var started = false
+    @ObservationIgnored private var bootstrapped = false
     @ObservationIgnored private var lastBackground: Date?
 
     static var appVersion: String { (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0.0" }
@@ -68,6 +69,9 @@ final class AppModel {
     }
 
     func bootstrap() async {
+        // Todas las ventanas comparten el modelo; reservar el arranque antes del primer await.
+        guard !bootstrapped else { return }
+        bootstrapped = true
         startServices()
         guard let profile = activeProfile else { phase = .needsServer; return }
         await restoreSession(for: profile)
