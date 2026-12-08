@@ -102,13 +102,14 @@ function ApiKeys() {
 }
 
 export default function Account() {
-  const { t, user, ready, lang, config, setSession, logout } = useApp();
+  const { t, user, ready, lang, config, setSession } = useApp();
   const router = useRouter();
   const [sessions, setSessions] = useState<any[]>([]); const [setup, setSetup] = useState<any>(null); const [qr, setQr] = useState("");
   const [code, setCode] = useState(""); const [pw, setPw] = useState(""); const [recovery, setRecovery] = useState<string[]>([]); const [err, setErr] = useState<Key>(); const [info, setInfo] = useState<Key>();
+  const [deletePassword, setDeletePassword] = useState("");
   const load = useCallback(async () => setSessions(await api("/auth/sessions")), []);
   useEffect(() => { if (ready && user) load().catch(() => {}); }, [ready, user, load]);
-  const refreshUser = async () => { const me = await api("/me"); setSession({ access_token: "", user: me }); };
+  const refreshUser = async () => { const me = await api("/me"); setSession({ user: me }); };
   if (!ready) return <p role="status">{t("loading")}</p>;
   if (!user) return <p className={card}>{t("loginRequired")}</p>;
   const run = async (fn: () => Promise<void>) => { setErr(undefined); try { await fn(); } catch (e) { setErr(errorKey(e)); } };
@@ -135,9 +136,27 @@ export default function Account() {
         <div className={`${card} space-y-2`}><h2 className="font-semibold">{t("sessions")}</h2>
           {sessions.map((s) => <div key={s.id} className="flex items-center justify-between gap-2 text-sm"><span className="truncate">{s.platform} · {s.device_name ?? "—"} · {dateTime(s.last_used_at, config?.timezone ?? "UTC", lang)}{s.current && ` (${t("current")})`}</span>
             {!s.current && <button className={btn2} onClick={() => run(async () => { await api(`/auth/sessions/${s.id}`, { method: "DELETE" }); await load(); })}>{t("revoke")}</button>}</div>)}</div>
-        <div className={`${card} space-y-2`}><h2 className="font-semibold text-red-600">{t("deleteAccount")}</h2><p className="text-sm text-slate-500">{t("deleteAccountHelp")}</p>
-          <div className="flex gap-2"><input className={input} type="password" placeholder={t("password")} value={pw} onChange={(e) => setPw(e.target.value)} />
-            <ConfirmButton label={t("delete")} title={t("deleteAccount")} description={t("deleteAccountHelp")} onConfirm={async () => { await api("/me/delete", { method: "POST", body: { password: pw } }); await logout(); router.push("/"); }} /></div></div>
+        <div className={`${card} space-y-2`}>
+          <p className="text-sm text-slate-500">{t("deleteAccountHelp")}</p>
+          <ConfirmButton
+            label={t("deleteAccount")}
+            title={t("deleteAccount")}
+            description={t("deleteAccountHelp")}
+            onClose={() => setDeletePassword("")}
+            onConfirm={async () => {
+              await api("/me/delete", { method: "POST", body: { password: deletePassword } });
+              setDeletePassword("");
+              setSession(null);
+              router.replace("/");
+            }}
+          >
+            <label className="mt-4 block space-y-1 text-sm">
+              <span>{t("currentPassword")}</span>
+              <input className={input} type="password" autoComplete="current-password" required maxLength={256}
+                value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+            </label>
+          </ConfirmButton>
+        </div>
       </div>
     </>
   );

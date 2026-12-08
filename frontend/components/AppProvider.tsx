@@ -6,7 +6,7 @@ import { defaultLanguage, dict, preferredLanguage, type Key, type Lang } from "@
 export type User = { id: string; email: string; display_name: string | null; role: string; email_verified: boolean; totp_enabled: boolean };
 type Ctx = {
   config: any; user: User | null; ready: boolean; lang: Lang; t: (k: Key) => string;
-  dark: boolean; toggleDark: () => void; setSession: (j: any) => void; logout: () => Promise<void>; reloadConfig: () => Promise<void>;
+  dark: boolean; toggleDark: () => void; setSession: (j: { access_token?: string; user: User } | null) => void; logout: () => Promise<void>; reloadConfig: () => Promise<void>;
 };
 const C = createContext<Ctx>(null as any);
 export const useApp = () => useContext(C);
@@ -58,7 +58,11 @@ export default function AppProvider({ children, initialLang }: { children: React
     config, user, ready, lang, dark,
     t: (k) => dict[lang][k] ?? k,
     toggleDark: () => setDark((d) => { try { localStorage.setItem("theme", d ? "light" : "dark"); } catch {} return !d; }),
-    setSession: (j) => { setToken(j.access_token); setUser(j.user); },
+    setSession: (j) => {
+      if (j === null) setToken(null);
+      else if (j.access_token !== undefined) setToken(j.access_token);
+      setUser(j?.user ?? null);
+    },
     logout: async () => { try { await api("/auth/logout", { method: "POST" }); } catch {} setToken(null); setUser(null); },
     reloadConfig,
   }), [config, user, ready, lang, dark, reloadConfig]);

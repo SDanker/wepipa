@@ -129,17 +129,23 @@ async def test_change_password_keeps_current_session_and_revokes_others(client, 
     assert (await client.post("/api/v1/auth/login", json={**old_login, "password": body["new_password"]})).status_code == 200
 
 
-async def test_logout_and_account_deletion(client, admin):
-    await client.post("/api/v1/admin/users", headers=admin, json={"email": "d@example.com", "password": "delete-me-please"})
-    login = (await client.post("/api/v1/auth/login", json={"email": "d@example.com", "password": "delete-me-please"})).json()
-    h = {"Authorization": f"Bearer {login['access_token']}"}
+async def test_normal_user_can_delete_own_account(client, admin, user):
+    credentials = {"email": "u@example.com", "password": "user-password-123"}
+    login = await client.post("/api/v1/auth/login", json={**credentials, "platform": "web"})
+    assert login.status_code == 200
+    assert login.json()["user"]["role"] == "user"
+    assert "refresh_token" in client.cookies
+    h = {"Authorization": f"Bearer {login.json()['access_token']}"}
     t = await make_transfer(client, h, [("a", b"hello")])
     assert (await client.post("/api/v1/me/delete", headers=h, json={"password": "wrong"})).status_code == 403
-    assert (await client.post("/api/v1/me/delete", headers=h, json={"password": "delete-me-please"})).status_code == 204
+    assert (await client.post("/api/v1/me/delete", headers=h, json={"password": credentials["password"]})).status_code == 204
+    assert "refresh_token" not in client.cookies
     assert (await client.get("/api/v1/me", headers=h)).status_code == 401
+    assert (await client.get("/api/v1/me", headers=user)).status_code == 401
+    assert (await client.get("/api/v1/me", headers=admin)).status_code == 200
     from tests.conftest import STORAGE
     assert not (STORAGE / "objects" / t["id"]).exists()
-    assert (await client.post("/api/v1/auth/login", json={"email": "d@example.com", "password": "delete-me-please"})).status_code == 401
+    assert (await client.post("/api/v1/auth/login", json=credentials)).status_code == 401
 
 
 async def test_sole_admin_cannot_delete_self(client, admin):

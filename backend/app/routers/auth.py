@@ -238,11 +238,11 @@ async def me(user: User = Depends(require_user)):
 
 
 class DeleteAccountIn(BaseModel):
-    password: str
+    password: str = Field(min_length=1, max_length=256)
 
 
 @router.post("/me/delete", status_code=204)
-async def delete_account(body: DeleteAccountIn, user: User = Depends(require_user),
+async def delete_account(body: DeleteAccountIn, response: Response, user: User = Depends(require_user),
                          session: AsyncSession = Depends(get_session)):
     """Eliminación de cuenta (requisito de la App Store). Elimina transferencias, sesiones y el usuario."""
     await rate_limit(f"delete-account:{user.id}", 10, 900)
@@ -261,6 +261,7 @@ async def delete_account(body: DeleteAccountIn, user: User = Depends(require_use
     await session.flush()
     await session.delete(await session.get(User, user.id))  # transferencias: owner_id -> NULL
     await session.commit()
+    response.delete_cookie(COOKIE, path="/api/v1/auth", secure=_cookie_secure(), httponly=True, samesite="strict")
     await cleanup.run_cleanup()
 
 
