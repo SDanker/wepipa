@@ -13,7 +13,7 @@ from ..deps import get_redis, require_admin
 from ..errors import AppError
 from ..models import AuditLog, AuthSession, DailyStat, Transfer, User, UserInvitation, utcnow
 from ..security import hash_password, new_token, sha256_hex
-from ..services import cleanup, runtime
+from ..services import accounts, cleanup, runtime
 from .auth import user_out
 from .transfers import transfer_out
 
@@ -183,6 +183,18 @@ async def patch_user(uid: uuid.UUID, body: UserPatch, admin: User = Depends(requ
     await runtime.audit(session, str(admin.id), "user.updated", str(u.id), {k: v for k, v in changes.items()})
     await session.commit()
     return user_out(u)
+
+
+@router.delete("/users/{uid}", status_code=204)
+async def delete_user(uid: uuid.UUID, admin: User = Depends(require_admin),
+                      session: AsyncSession = Depends(get_session)):
+    user = await session.get(User, uid, with_for_update=True)
+    if not user:
+        raise AppError(404, "not_found", "Usuario no encontrado")
+    if user.role == "admin":
+        raise AppError(403, "forbidden", "Solo se pueden eliminar cuentas de usuario desde el panel")
+    await accounts.delete_user(session, user, str(admin.id))
+    await cleanup.run_cleanup()
 
 
 @router.get("/transfers")

@@ -3,12 +3,14 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { errorKey, type Key } from "@/lib/i18n";
 import { useApp } from "./AppProvider";
-import { btn2, card } from "./Shell";
+import { btn, btn2, card } from "./Shell";
 
-export default function ConfirmButton({ label, title, description, children, onClose, onConfirm }: {
+export default function ConfirmButton({ label, title, description, confirmLabel = label, destructive = true, children, onClose, onConfirm }: {
   label: string;
   title: string;
   description?: string;
+  confirmLabel?: string;
+  destructive?: boolean;
   children?: ReactNode;
   onClose?: () => void;
   onConfirm: () => Promise<void>;
@@ -55,7 +57,7 @@ export default function ConfirmButton({ label, title, description, children, onC
           {error && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{t(error)}</p>}
           <div className="mt-6 flex flex-wrap justify-end gap-2">
             <button type="button" className={btn2} disabled={busy} onClick={() => dialog.current?.close()}>{t("cancel")}</button>
-            <button type="submit" className="button button-danger" disabled={busy}>{busy ? t("loading") : label}</button>
+            <button type="submit" className={destructive ? "button button-danger" : btn} disabled={busy}>{busy ? t("loading") : confirmLabel}</button>
           </div>
         </form>
       </dialog>

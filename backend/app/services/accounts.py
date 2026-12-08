@@ -1,16 +1,26 @@
 import datetime as dt
 
 import pyotp
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import crypto
 from ..config import get_settings
-from ..models import User, UserToken, utcnow
+from ..models import Transfer, User, UserToken, utcnow
 from ..security import new_token, sha256_hex
-from . import mail
+from . import mail, runtime
 
 settings = get_settings()
+
+
+async def delete_user(session: AsyncSession, user: User, actor_id: str) -> None:
+    await session.execute(
+        update(Transfer).where(Transfer.owner_id == user.id, Transfer.status.in_(("uploading", "active")))
+        .values(status="deleted", ended_at=utcnow())
+    )
+    await runtime.audit(session, actor_id, "user.deleted", str(user.id))
+    await session.delete(user)
+    await session.commit()
 
 
 async def create_user_token(session: AsyncSession, user: User, purpose: str, ttl: dt.timedelta) -> str:

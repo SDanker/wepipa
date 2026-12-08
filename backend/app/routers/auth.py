@@ -11,7 +11,7 @@ from ..config import get_settings
 from ..db import get_session
 from ..deps import client_ip, rate_limit, require_user
 from ..errors import AppError
-from ..models import AuthSession, Device, Transfer, User, UserInvitation, utcnow
+from ..models import AuthSession, Device, User, UserInvitation, utcnow
 from .. import crypto
 from ..security import (create_access_token, hash_password, new_token, sha256_hex, tokens_equal,
                         verify_password)
@@ -252,15 +252,7 @@ async def delete_account(body: DeleteAccountIn, response: Response, user: User =
         n = (await session.execute(select(User.id).where(User.role == "admin", User.is_active.is_(True)))).all()
         if len(n) <= 1:
             raise AppError(409, "last_admin", "No se puede eliminar al único administrador")
-    now = utcnow()
-    await session.execute(
-        update(Transfer).where(Transfer.owner_id == user.id, Transfer.status.in_(("uploading", "active")))
-        .values(status="deleted", ended_at=now)
-    )
-    await runtime.audit(session, str(user.id), "user.deleted", str(user.id))
-    await session.flush()
-    await session.delete(await session.get(User, user.id))  # transferencias: owner_id -> NULL
-    await session.commit()
+    await accounts.delete_user(session, user, str(user.id))
     response.delete_cookie(COOKIE, path="/api/v1/auth", secure=_cookie_secure(), httponly=True, samesite="strict")
     await cleanup.run_cleanup()
 

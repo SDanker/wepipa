@@ -152,8 +152,41 @@ function QuotaCell({ user, onSaved, onError }: { user: any; onSaved: () => void;
     </div>);
 }
 
+function UserAccountActions({ id, email, onPasswordChanged, onDeleted }: {
+  id: string;
+  email: string;
+  onPasswordChanged: () => void;
+  onDeleted?: () => void;
+}) {
+  const { t } = useApp();
+  const [password, setPassword] = useState("");
+  const path = `/admin/users/${id}`;
+  return (
+    <>
+      <ConfirmButton label={t("changePassword")} title={`${t("changePassword")} · ${email}`}
+        description={t("adminChangePasswordHelp")} confirmLabel={t("save")} destructive={false}
+        onClose={() => setPassword("")} onConfirm={async () => {
+          await api(path, { method: "PATCH", body: { password } });
+          onPasswordChanged();
+        }}>
+        <label className="mt-4 block space-y-1 text-sm">
+          <span>{t("newPassword")}</span>
+          <input className={input} type="password" autoComplete="new-password" required minLength={10} maxLength={256}
+            value={password} onChange={(event) => setPassword(event.target.value)} />
+        </label>
+      </ConfirmButton>
+      {onDeleted && <ConfirmButton label={t("deleteUser")} title={`${t("deleteUser")} · ${email}`}
+        description={t("deleteUserHelp")} confirmLabel={t("delete")} onConfirm={async () => {
+          await api(path, { method: "DELETE" });
+          onDeleted();
+        }} />}
+    </>
+  );
+}
+
 function Users() {
-  const { t } = useApp(); const [list, setList] = useState<any[]>([]); const [f, setF] = useState({ email: "", password: "", role: "user", quota: "" }); const [err, setErr] = useState<Key>();
+  const { t, user } = useApp(); const [list, setList] = useState<any[]>([]); const [f, setF] = useState({ email: "", password: "", role: "user", quota: "" }); const [err, setErr] = useState<Key>();
+  const [notice, setNotice] = useState<{ email: string; key: Key }>();
   const load = useCallback(async () => setList(await api("/admin/users")), []); useEffect(() => { load(); }, [load]);
   return (<div className="space-y-4">
     <Invitations />
@@ -163,9 +196,18 @@ function Users() {
       <select className={input} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="user">{t("userRole")}</option><option value="admin">{t("adminRole")}</option></select>
       <input className={input} type="number" min={0} step="any" placeholder={t("quota")} value={f.quota} onChange={(e) => setF({ ...f, quota: e.target.value })} /><button className={btn}>{t("newUser")}</button>
       {err && <p role="alert" className="text-sm text-red-600 sm:col-span-5">{t(err)}</p>}</form>
+    {notice && <p role="status" className="text-sm">{t(notice.key)} ({notice.email})</p>}
     <div className={`${card} overflow-x-auto`}><table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th>{t("email")}</th><th>{t("role")}</th><th>{t("quota")}</th><th>{t("active2")}</th><th /></tr></thead><tbody>
       {list.map((u) => <tr key={u.id} className="border-t border-slate-200 dark:border-slate-800"><td className="py-2">{u.email}</td><td>{t(u.role === "admin" ? "adminRole" : "userRole")}</td><td><QuotaCell user={u} onSaved={load} onError={setErr} /></td><td>{u.is_active ? "✓" : "✗"}</td>
-        <td><button className={btn2} onClick={async () => { try { await api(`/admin/users/${u.id}`, { method: "PATCH", body: { is_active: !u.is_active } }); load(); } catch (x) { setErr(errorKey(x)); } }}>{u.is_active ? t("disable") : t("enable")}</button></td></tr>)}</tbody></table></div></div>);
+        <td><div className="flex flex-wrap justify-end gap-2 py-1">
+          <button className={btn2} onClick={async () => { try { await api(`/admin/users/${u.id}`, { method: "PATCH", body: { is_active: !u.is_active } }); load(); } catch (x) { setErr(errorKey(x)); } }}>{u.is_active ? t("disable") : t("enable")}</button>
+          {u.id !== user?.id && <UserAccountActions id={u.id} email={u.email}
+            onPasswordChanged={() => setNotice({ key: "adminPasswordChanged", email: u.email })}
+            onDeleted={u.role === "user" ? () => {
+              setList((current) => current.filter((account) => account.id !== u.id));
+              setNotice({ key: "userDeleted", email: u.email });
+            } : undefined} />}
+        </div></td></tr>)}</tbody></table></div></div>);
 }
 
 function AllTransfers() {

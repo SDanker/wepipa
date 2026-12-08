@@ -153,6 +153,32 @@ async def test_sole_admin_cannot_delete_self(client, admin):
     assert r.status_code == 409
 
 
+async def test_admin_can_reset_password_and_delete_normal_user(client, admin, user):
+    u = (await client.get("/api/v1/me", headers=user)).json()
+    administrator = (await client.get("/api/v1/me", headers=admin)).json()
+    path = f"/api/v1/admin/users/{u['id']}"
+    transfer = await make_transfer(client, user, [("account-file", b"hello")])
+    credentials = {"email": u["email"], "password": "admin-reset-password"}
+
+    assert (await client.patch(path, headers=user, json={"password": credentials["password"]})).status_code == 403
+    assert (await client.delete(path, headers=user)).status_code == 403
+    assert (await client.delete(f"/api/v1/admin/users/{administrator['id']}", headers=admin)).status_code == 403
+
+    assert (await client.patch(path, headers=admin, json={"password": credentials["password"]})).status_code == 200
+    assert (await client.get("/api/v1/me", headers=user)).status_code == 401
+    assert (await client.post("/api/v1/auth/login", json={**credentials, "password": "user-password-123"})).status_code == 401
+    login = await client.post("/api/v1/auth/login", json=credentials)
+    assert login.status_code == 200
+    new_session = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    assert (await client.delete(path, headers=admin)).status_code == 204
+    assert (await client.delete(path, headers=admin)).status_code == 404
+    assert (await client.get("/api/v1/me", headers=new_session)).status_code == 401
+    assert (await client.get("/api/v1/me", headers=admin)).status_code == 200
+    from tests.conftest import STORAGE
+    assert not (STORAGE / "objects" / transfer["id"]).exists()
+
+
 async def test_public_config_and_health(client):
     c = (await client.get("/api/v1/config")).json()
     assert c["features"]["guest_uploads"] is False and c["expiration"]["max_days"] == 30
